@@ -1,5 +1,7 @@
 // Ties the pieces together: drawing, engine, results, saving.
-import { LIBRARY, PARTS } from './parts/index.js';
+import { LIBRARY, PARTS, LOGIC_PARTS } from './parts/index.js';
+import { LogicSim, truthTable, show } from './logic/sim.js';
+import { LogicPanel } from './output/logic-panel.js';
 import { parseValue, format } from './parts/units.js';
 import { solveDC, solvePhasor, sweep, vary, timeRun } from './engine/index.js';
 import * as C from './engine/complex.js';
@@ -24,6 +26,7 @@ const app = {
   selected: null, armed: null, wireFrom: null, dragDoc: null, ghost: null, draft: null, target: null,
   result: null, bad: [], running: null,
   get doc() { return this.history.doc; },
+  get logic() { return this.doc.kind === 'logic'; },
 
   // ---- drawing and view ----
   refresh() {
@@ -31,9 +34,16 @@ const app = {
     $('ink').innerHTML = sheet(doc, LIBRARY, {
       selected: this.selected, bad: this.bad, ghost: this.ghost, draft: this.draft, target: this.target,
       readings: this.readings(), nodeAt: this.nodeAt, results: dc ? this.result.parts : null,
+      ...this.logicLook(),
       nodes: dc ? Object.fromEntries(Object.entries(this.result.nodes).map(([n, v]) => [n, `${n}  ${format(v, 'V')}`])) : null,
     });
     svg.classList.toggle('placing', !!this.armed); svg.classList.toggle('wiring', !!this.wireFrom);
+  },
+  // How a running logic circuit looks: parts with their values, wires by level.
+  logicLook() {
+    if (!this.sim || this.dragDoc) return {};
+    const at = new Map(this.sim.nets.map((n) => [n.name, n.value]));
+    return { live: this.sim.state(), level: (w) => { const v = at.get(this.nodeAt(...w[0])); return v === 1 ? 'one' : v === 0 ? 'zero' : 'unknown'; } };
   },
   readings() {
     const r = this.result;
@@ -87,7 +97,7 @@ const app = {
     this.stop();
     if (this.history) this.history.reset(doc); else this.history = new History(doc);
     this.selected = null; this.disarm(); this.clearResults(true); this.message(null);
-    this.autosave(); this.update(); this.fit();
+    this.palette(); this.autosave(); this.update(); this.fit();
   },
   step(which) {
     const { run, traces, name } = this.doc;
@@ -131,7 +141,11 @@ const app = {
     if (!again) { this.disarm(); this.selected = { part: r.id }; }
     this.commit(r.doc);
   },
-  select(s) { this.selected = s; this.update(); },
+  select(s) {
+    // While logic runs, tapping a switch flips it.
+    if (this.sim && s?.part && LIBRARY[this.doc.parts.find((p) => p.id === s.part).type].toggles) return this.logicDo(() => this.sim.toggle(s.part));
+    this.selected = s; this.update();
+  },
   startWire(at) {
     this.selected = null; this.wireFrom = at; this.target = at;
     this.message('Tap where the wire should end.', 'hint'); this.update();
@@ -181,8 +195,9 @@ const app = {
 
   // ---- side panels ----
   palette() {
-    const groups = [...new Set(PARTS.map((p) => p.group))];
-    if (!$('palette').children.length) {
+    const list = this.history && this.logic ? LOGIC_PARTS : PARTS, groups = [...new Set(list.map((p) => p.group))], kind = list === PARTS ? 'circuit' : 'logic';
+    if ($('palette').dataset.kind !== kind) {
+      $('palette').dataset.kind = kind; $('palette').replaceChildren();
       // Phones show one group at a time, chosen here. Laptops show them all.
       this.group = groups.includes(this.group) ? this.group : groups[0];
       const pick = el('select', { ariaLabel: 'Kind of part' }, ...groups.map((g) => el('option', { value: g, textContent: g })));
@@ -191,7 +206,7 @@ const app = {
       $('palette').append(pick);
       for (const g of groups) {
         const box = el('div', { className: 'group' }, el('h2', { textContent: g })); box.dataset.group = g;
-        for (const def of PARTS.filter((p) => p.group === g)) {
+        for (const def of list.filter((p) => p.group === g)) {
           const params = Object.fromEntries(def.params.map((s) => [s.key, s.default])), [a, b, c, d] = boxDef(def, params).map((v) => v * UNIT);
           const btn = el('button'); btn.dataset.type = def.type;
           btn.innerHTML = `<svg viewBox="${a - 3} ${b - 3} ${c - a + 6} ${d - b + 6}" aria-hidden="true">${symbol(def, params)}</svg><span>${def.name}</span>`;
@@ -224,6 +239,7 @@ const app = {
         v = parseValue(v, spec.unit);
         if (v == null) bad = `Type a number, like ${spec.unit === 'F' ? '10u' : spec.unit === 'H' ? '10m' : '4.7k'}.`;
         else if (spec.positive && !(v > 0)) bad = `Must be more than zero.${spec.zeroHint ? ' ' + spec.zeroHint : ''}`;
+        else if (spec.whole && !Number.isInteger(v)) bad = 'Must be a whole number.';
         else if (spec.min != null && v < spec.min) bad = `Can't be below ${spec.min}.`;
         else if (spec.max != null && v > spec.max) bad = `Can't be above ${spec.max}.`;
       }
@@ -249,12 +265,12 @@ const app = {
     };
     const facts = (pairs) => { const dl = el('dl'); for (const [k, v] of pairs) dl.append(el('dt', { textContent: k }), el('dd', { textContent: v })); return dl; };
     if (!s) {
-      box.replaceChildren(el('ul', {}, ...['Pick a part, then tap the sheet to place it.', 'Drag from the end of a part to draw a wire. You can start or end on another wire too.', 'Drag a part to move it. Its wires follow.', 'Drop a part onto a wire to put it in series.', 'Keys: R rotates, Delete removes, Ctrl+Z undoes, Ctrl+Enter runs.'].map((t) => el('li', { textContent: t }))));
+      box.replaceChildren(el('ul', {}, ...['Pick a part, then tap the sheet to place it.', 'Drag from the end of a part to draw a wire. You can start or end on another wire too.', 'Drag a part to move it. Its wires follow.', 'Drop a part onto a wire to put it in series.', 'Keys: R rotates, Delete removes, Ctrl+Z undoes, Ctrl+Enter runs.', ...(this.logic ? ['Green wires are 1, dark wires are 0, dashed grey wires are unknown.'] : [])].map((t) => el('li', { textContent: t }))));
       return;
     }
     if (s.wire != null) {
       const n = this.nodeAt(...this.doc.wires[s.wire][0]), v = this.result?.kind === 'dc' ? this.result.nodes[n] : null;
-      box.replaceChildren(el('h2', { textContent: 'Wire' }), buttons(false), facts([['Node', n === '0' ? 'ground' : n], ...(v != null ? [['Voltage', format(v, 'V')]] : [])]));
+      box.replaceChildren(el('h2', { textContent: 'Wire' }), buttons(false), facts([...(this.logic ? (this.sim ? [['Value', show(this.sim.nets.find((x) => x.name === n)?.value)]] : []) : [['Node', n === '0' ? 'ground' : n]]), ...(v != null ? [['Voltage', format(v, 'V')]] : [])]));
       return;
     }
     const p = this.doc.parts.find((q) => q.id === s.part), def = LIBRARY[p.type], r = this.result?.kind === 'dc' && this.result.parts[p.id];
@@ -274,6 +290,8 @@ const app = {
         this.commit(next); return null;
       }));
     }
+    const now = this.sim?.state()[p.id];
+    if (now) kids.push(facts(Object.entries(now.pins).map(([k, v]) => [k, show(v)])));
     if (r) kids.push(facts([['Voltage', format(r.v, 'V')], ['Current', format(r.i, 'A')], [r.power < -1e-15 ? 'Supplies' : 'Uses', format(Math.abs(r.power), 'W')], ...traceList({ parts: [p] }, LIBRARY).filter((t) => t.probe && !t.meter).map((t) => [t.probe.name, format(readTrace(t, this.result.parts), t.unit)]), ...(def.facts?.(p.params, r) || [])]));
     box.replaceChildren(...kids);
   },
@@ -292,9 +310,45 @@ const app = {
     const f = this.doc.parts.filter((p) => LIBRARY[p.type].period).map((p) => LIBRARY[p.type].period(p.params)).filter((T) => T > 0);
     return f.length ? Number((5 * Math.max(...f)).toPrecision(3)) : 0.01;
   },
+  // ---- logic ----
+  // Runs one action on the live circuit and shows what changed.
+  logicDo(action) {
+    try { action(); } catch (e) {
+      if (e.name !== 'SolveError') throw e;
+      this.clearResults(true); this.bad = e.parts; this.errorShown = true; this.message(e.message, 'bad'); this.update(); return;
+    }
+    this.panel.update(); this.refresh(); if (this.selected) this.inspector();
+  },
+  play(on) {
+    clearInterval(this.timer); this.timer = null;
+    if (on && this.sim?.hasClock) {
+      // Real speed where the eye can follow it, slowed down where it can't.
+      const gap = Math.max(50, 500 / Math.max(...this.sim.parts.filter((p) => p.def.clock).map((p) => p.params.freq)));
+      this.timer = setInterval(() => this.logicDo(() => this.sim.step()), gap);
+    }
+    this.runbar();
+  },
+  logicBar(box) {
+    if (!this.sim) return box.replaceChildren(el('p', { className: 'say', textContent: this.doc.run.mode === 'truth' ? 'Lists every combination of the input switches.' : 'Press Run, then tap the switches to flip them.' }));
+    const row = el('div', { className: 'actions' });
+    if (this.sim.hasClock) row.append(el('button', { textContent: this.timer ? 'Pause' : 'Play', onclick: () => this.play(!this.timer) }), el('button', { textContent: 'Step', disabled: !!this.timer, onclick: () => this.logicDo(() => this.sim.step()) }));
+    row.append(el('button', { textContent: 'Reset', onclick: () => { this.play(false); this.logicDo(() => this.sim.reset()); } }));
+    box.replaceChildren(row);
+  },
+  runLogic() {
+    const { netlist } = toNetlist(this.doc, LIBRARY);
+    let res;
+    if (this.doc.run.mode === 'truth') res = truthTable(netlist, LIBRARY);
+    else { this.sim = new LogicSim(netlist, LIBRARY); res = { kind: 'logic', sim: this.sim, netlist, notes: this.sim.notes }; }
+    return res;
+  },
+
   runbar() {
     const run = this.doc.run, box = $('settings');
+    const modes = this.logic ? [['simulate', 'Simulate'], ['truth', 'Truth table']] : [['dc', 'DC'], ['time', 'Time'], ['phasor', 'Phasor'], ['sweep', 'Sweep'], ['vary', 'Vary']];
+    if ($('modes').children[0].dataset.mode !== modes[0][0]) $('modes').replaceChildren(...modes.map(([m, t]) => { const b = el('button', { textContent: t }); b.dataset.mode = m; b.setAttribute('role', 'radio'); return b; }));
     for (const b of $('modes').children) { const on = b.dataset.mode === run.mode; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; }
+    if (this.logic) return this.logicBar(box);
     const set = (k) => (v) => { this.setRun({ [k]: v }); return null; };
     const kids = [];
     if (run.mode === 'time') {
@@ -324,6 +378,7 @@ const app = {
   // ---- solving ----
   stop() { if (this.running) { this.running.cancelled = true; this.running = null; $('go').textContent = 'Run'; } },
   clearResults(quiet) {
+    if (this.sim) { clearInterval(this.timer); this.timer = null; this.sim = null; }
     if (this.bad.length || this.errorShown) { this.bad = []; this.errorShown = false; this.message(null); }
     if (this.result) { this.result = null; this.panel.hide(); if (!quiet) this.update(); requestAnimationFrame(() => this.setView(this.view)); }
   },
@@ -335,7 +390,8 @@ const app = {
     const job = (this.running = {}), run = this.doc.run, { netlist } = toNetlist(this.doc, LIBRARY);
     try {
       let res;
-      if (run.mode === 'dc') res = solveDC(netlist, LIBRARY);
+      if (this.logic) res = this.runLogic();
+      else if (run.mode === 'dc') res = solveDC(netlist, LIBRARY);
       else if (run.mode === 'phasor') res = solvePhasor(netlist, LIBRARY);
       else if (run.mode === 'vary') res = vary(netlist, LIBRARY, this.varySetup());
       else if (run.mode === 'sweep') res = sweep(netlist, LIBRARY, { ...run, source: this.sweepSource() });
@@ -353,11 +409,12 @@ const app = {
         }
       }
       this.result = res; this.selected = null;
+      this.panel = this.logic ? this.logicPanel : this.circuitPanel;
       this.update(); this.panel.show(res); this.settle();
-      if (res.kind === 'dc' && res.notes.length) this.message(res.notes.join(' '), 'note');
+      if ((res.kind === 'dc' || res.kind === 'logic') && res.notes.length) this.message(res.notes.join(' '), 'note');
     } catch (e) {
       if (job.cancelled) return;
-      this.result = null; this.bad = e.parts || []; this.errorShown = true;
+      this.result = null; this.sim = null; this.bad = e.parts || []; this.errorShown = true;
       this.message(e.name === 'SolveError' ? e.message : `The app hit a fault of its own, so there is no result: ${e.message}`, 'bad');
       if (e.name !== 'SolveError') console.error(e);
       this.update(); this.settle();
@@ -400,7 +457,7 @@ const app = {
       el('button', { textContent: 'Delete', ariaLabel: `Delete ${s.name}`, onclick: (e) => { if (e.target.dataset.sure) { store.forget(s.name); this.openDialog(); } else { e.target.dataset.sure = 1; e.target.textContent = 'Delete for good?'; } } })));
     this.dialog('Open a circuit', el('h3', { textContent: 'Saved on this device' }), saved.length ? mine : el('p', { textContent: 'Nothing saved yet. Your current drawing is always kept, even if you close the app.' }),
       el('div', { className: 'row' }, el('button', { textContent: 'Open a file', onclick: () => { this.dialogClose(); $('file').click(); } })),
-      el('h3', { textContent: 'Examples' }), el('div', { className: 'list' }, ...EXAMPLES.map((x) => { const d = x.build(); return item(d.name, x.about, () => use(d)); })));
+      ...[['circuit', 'Examples'], ['logic', 'Logic examples']].flatMap(([kind, title]) => [el('h3', { textContent: title }), el('div', { className: 'list' }, ...EXAMPLES.map((x) => [x, x.build()]).filter(([, d]) => d.kind === kind).map(([x, d]) => item(d.name, x.about, () => use(d))))]));
   },
   // Ask before throwing away work that isn't saved anywhere.
   leaving(go) {
@@ -422,7 +479,7 @@ const app = {
     if (!this.doc.parts.length) return this.toast('There is no circuit to picture yet.');
     try {
       const dc = this.result?.kind === 'dc';
-      const img = sheetImage(this.doc, LIBRARY, { readings: this.readings(), nodeAt: this.nodeAt, nodes: dc ? Object.fromEntries(Object.entries(this.result.nodes).map(([n, v]) => [n, `${n}  ${format(v, 'V')}`])) : null }, await fontCSS());
+      const img = sheetImage(this.doc, LIBRARY, { readings: this.readings(), nodeAt: this.nodeAt, results: dc ? this.result.parts : null, ...this.logicLook(), nodes: dc ? Object.fromEntries(Object.entries(this.result.nodes).map(([n, v]) => [n, `${n}  ${format(v, 'V')}`])) : null }, await fontCSS());
       download(`${safeName(this.doc.name)}-circuit.png`, await svgImage(img.svg, img.w, img.h, 3));
     } catch (e) { this.toast(`The image couldn't be made: ${e.message}`); }
   },
@@ -430,7 +487,7 @@ const app = {
     const m = $('menu'); m.hidden = !open; $('more').setAttribute('aria-expanded', open);
     if (!open) return;
     const item = (t, f) => el('button', { textContent: t, role: 'menuitem', onclick: () => { this.menu(false); f(); } });
-    m.replaceChildren(item('New circuit', () => this.leaving(() => { this.savedAs = null; this.load(emptyDoc()); })), item('Save as file', () => download(`${safeName(this.doc.name)}.json`, new Blob([JSON.stringify(this.doc)], { type: 'application/json' }))),
+    m.replaceChildren(item('New circuit', () => this.leaving(() => { this.savedAs = null; this.load(emptyDoc()); })), item('New logic circuit', () => this.leaving(() => { this.savedAs = null; this.load(emptyDoc('logic')); })), item('Save as file', () => download(`${safeName(this.doc.name)}.json`, new Blob([JSON.stringify(this.doc)], { type: 'application/json' }))),
       item('Save circuit image', () => this.saveCircuitImage()), item('What the app can and can’t do', () => this.about()), item('Run the accuracy tests', () => { location.href = 'tests/'; }));
     m.firstChild.focus();
   },
@@ -444,13 +501,15 @@ const app = {
       h('Vary'), p('Solves DC over and over while one setting changes. Use it for a diode or transistor curve.'),
       h('Semiconductors'), p('Diodes and transistors use the same equations as SPICE at 27 °C, without capacitance or switching delay. Phasor and Sweep treat them as linear around the DC point.'),
       p('An op-amp has a gain that falls with frequency and hard output limits, but no slew rate or offset. A perfectly symmetrical oscillator has nothing to kick it off, so give one capacitor a starting voltage.'),
+      h('Logic circuits'), p('A separate kind of sheet, from New logic circuit in the menu. Signals are 0, 1 or ? for unknown. All gates have the same tiny delay, so real chips can glitch where this one doesn’t.'),
       h('Ideal parts'), p('Meters don’t load the circuit. Batteries have no internal resistance, and capacitors and inductors have no losses. Real lab readings will differ a little.'),
       h('Values'), p('Type 4.7k, 4k7, 10u or 2.2M. Small m is milli and capital M is mega.'),
       h('When it refuses'), p('If a circuit has no single answer, you get the reason and the parts are marked in red. The app never fills in a guess.'));
   },
 };
 
-app.panel = new Panel(app);
+app.panel = app.circuitPanel = new Panel(app);
+app.logicPanel = new LogicPanel(app);
 attachInput(svg, app);
 $('undo').onclick = () => app.step('undo'); $('redo').onclick = () => app.step('redo'); $('fit').onclick = () => app.fit();
 $('open').onclick = () => app.openDialog(); $('save').onclick = () => app.save(); $('go').onclick = () => app.run();

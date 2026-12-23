@@ -22,5 +22,27 @@ import nmos from './nmos.js';
 import pmos from './pmos.js';
 import opamp from './opamp.js';
 
+// Logic parts
+import sw from './logic/switch-input.js';
+import clock from './logic/clock.js';
+import constant from './logic/constant.js';
+import lamp from './logic/lamp.js';
+import sevenSegment from './logic/seven-segment.js';
+import and from './logic/and.js';
+import or from './logic/or.js';
+import not from './logic/not.js';
+import nand from './logic/nand.js';
+import nor from './logic/nor.js';
+import xor from './logic/xor.js';
+import xnor from './logic/xnor.js';
+import dff from './logic/d-flipflop.js';
+import jk from './logic/jk-flipflop.js';
+import tff from './logic/t-flipflop.js';
+import sr from './logic/sr-latch.js';
+import counter from './logic/counter.js';
+import mux from './logic/mux.js';
+import decoder from './logic/decoder.js';
+
 export const PARTS = [resistor, capacitor, inductor, transformer, transformerCT, voltageDC, voltageSignal, currentDC, currentSignal, ground, voltmeter, ammeter, scope, diode, zener, led, npn, pnp, nmos, pmos, opamp];
-export const LIBRARY = Object.fromEntries(PARTS.map((p) => [p.type, p]));
+export const LOGIC_PARTS = [sw, clock, constant, lamp, sevenSegment, and, or, not, nand, nor, xor, xnor, dff, jk, tff, sr, counter, mux, decoder];
+export const LIBRARY = Object.fromEntries([...PARTS, ...LOGIC_PARTS].map((p) => [p.type, p]));

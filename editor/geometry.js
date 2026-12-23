@@ -7,8 +7,8 @@ export function turn(x, y, rot) {
   return [x === 0 ? 0 : x, y === 0 ? 0 : y];
 }
 // A part's pins, box and picture may depend on its settings.
-export const pinDefs = (def, params) => (typeof def.pins === 'function' ? def.pins(params) : def.pins);
-export const boxDef = (def, params) => (typeof def.box === 'function' ? def.box(params) : def.box);
+export const pinDefs = (def, params) => (typeof def.pins === 'function' ? def.pins(params || {}) : def.pins);
+export const boxDef = (def, params) => (typeof def.box === 'function' ? def.box(params || {}) : def.box);
 export const pinsOf = (part, def) => pinDefs(def, part.params).map((p) => {
   const [x, y] = turn(p.x, p.y, part.rot);
   return [part.x + x, part.y + y];

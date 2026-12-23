@@ -1,10 +1,18 @@
 // Ready-made circuits. `about` says what to look for.
-import { emptyDoc, readDoc } from './document.js';
+import { emptyDoc, readDoc, addWire } from './document.js';
+import { pinsOf, pinDefs } from './geometry.js';
 import { LIBRARY } from '../parts/index.js';
 
-const make = (name, run, parts, wires, traces = null) => {
-  const d = emptyDoc();
+const make = (name, run, parts, wires, traces = null, kind = 'circuit') => {
+  const d = emptyDoc(kind);
   return readDoc({ ...d, name, run: { ...d.run, ...run }, traces, wires, parts: parts.map(([id, type, x, y, rot, params]) => ({ id, type, x, y, rot, params })) }, LIBRARY);
+};
+// Logic examples are wired by the router: [from id, pin, to id, pin]
+const logic = (name, run, parts, links) => {
+  let d = make(name, run, parts, [], null, 'logic');
+  const at = (id, pin) => { const p = d.parts.find((q) => q.id === id), def = LIBRARY[p.type]; return pinsOf(p, def)[pinDefs(def, p.params).findIndex((q) => q.name === pin)]; };
+  for (const [a, pa, b, pb] of links) { const next = addWire(d, LIBRARY, at(a, pa), at(b, pb)); if (!next) throw new Error(`${name}: no route from ${a} ${pa} to ${b} ${pb}`); d = next; }
+  return d;
 };
 const sig = (o) => ({ wave: 'sine', amp: 5, freq: 50, phase: 0, offset: 0, ...o });
 // Source on the left, one part along the top, one down the right, voltmeter beyond it.
@@ -48,4 +56,19 @@ export const EXAMPLES = [
   { about: 'A MOSFET turning an LED on and off. Vary the gate voltage to see where it switches.', build: () => make('MOSFET switch', { mode: 'vary', vary: { part: 'V1', param: 'v', from: 0, to: 5, count: 101 } }, [
     ['V1', 'voltage-dc', 0, 4, 0, { v: 5 }], ['M1', 'nmos', 6, 2, 0, { vth: 2, k: 0.1, lambda: 0 }], ['LED1', 'led', 7, -3, 1, { colour: 'green' }], ['R1', 'resistor', 11, -6, 0, { r: 470 }], ['V2', 'voltage-dc', 15, 1, 0, { v: 9 }], ['GND1', 'ground', 7, 8, 0, {}],
   ], [[[0, 2], [4, 2]], [[7, -1], [7, 0]], [[7, -5], [7, -6], [9, -6]], [[13, -6], [15, -6], [15, -1]], [[7, 4], [7, 8]], [[0, 6], [0, 8], [7, 8]], [[7, 8], [15, 8], [15, 3]]], ['LED1:i']) },
+  { about: 'Adds two bits. Run it for the truth table.', build: () => logic('Half adder', { mode: 'truth' }, [
+    ['A', 'logic-switch', 0, 0, 0, {}], ['B', 'logic-switch', 0, 4, 0, {}], ['XOR1', 'xor', 9, 1, 0, { inputs: 2 }], ['AND1', 'and', 9, 6, 0, { inputs: 2 }], ['SUM', 'logic-lamp', 15, 1, 0, {}], ['CARRY', 'logic-lamp', 15, 6, 0, {}],
+  ], [['A', 'out', 'XOR1', 'A'], ['B', 'out', 'XOR1', 'B'], ['A', 'out', 'AND1', 'A'], ['B', 'out', 'AND1', 'B'], ['XOR1', 'Y', 'SUM', 'in'], ['AND1', 'Y', 'CARRY', 'in']]) },
+  { about: 'Two cross-wired NOR gates that remember. Outputs show ? until you set or reset it.', build: () => logic('NOR latch', {}, [
+    ['R', 'logic-switch', 0, 0, 0, {}], ['S', 'logic-switch', 0, 7, 0, {}], ['NOR1', 'nor', 8, 1, 0, { inputs: 2 }], ['NOR2', 'nor', 8, 6, 0, { inputs: 2 }], ['Q', 'logic-lamp', 16, 1, 0, {}], ['NQ', 'logic-lamp', 16, 6, 0, {}],
+  ], [['R', 'out', 'NOR1', 'A'], ['S', 'out', 'NOR2', 'B'], ['NOR1', 'Y', 'Q', 'in'], ['NOR2', 'Y', 'NQ', 'in'], ['NOR1', 'Y', 'NOR2', 'A'], ['NOR2', 'Y', 'NOR1', 'B']]) },
+  { about: 'Counts 0 to 9 on a display, one per second. Press Play.', build: () => logic('Decade counter with display', {}, [
+    ['CLK1', 'logic-clock', 0, 0, 0, { freq: 1 }], ['CNT1', 'counter', 7, 1, 0, { mod: 10, dir: 'up', edge: 'rise' }], ['DEC1', 'seg-decoder', 16, 2, 0, { mode: 'bcd' }], ['DIS1', 'seven-segment', 24, 2, 0, {}],
+  ], [['CLK1', 'out', 'CNT1', 'CLK'], ['CNT1', 'Q0', 'DEC1', 'A'], ['CNT1', 'Q1', 'DEC1', 'B'], ['CNT1', 'Q2', 'DEC1', 'C'], ['CNT1', 'Q3', 'DEC1', 'D'], ...'abcdefg'.split('').map((x) => ['DEC1', x, 'DIS1', x])]) },
+  { about: 'Three JK flip-flops, each clocked by the one before. Counts 0 to 7.', build: () => logic('Ripple counter', {}, [
+    ['CLK1', 'logic-clock', 0, 0, 0, { freq: 2 }], ['K1', 'logic-constant', 1, 8, 0, { value: '1' }], ...[0, 1, 2].map((k) => [`JK${k}`, 'jk-ff', 8 + 9 * k, 0, 0, { edge: 'fall', q0: '0' }]), ...[0, 1, 2].map((k) => [`Q${k}`, 'logic-lamp', 13 + 9 * k, -8, 3, {}]),
+  ], [['CLK1', 'out', 'JK0', 'CLK'], ...[0, 1, 2].flatMap((k) => [['K1', 'out', `JK${k}`, 'K'], [`JK${k}`, 'K', `JK${k}`, 'J'], [`JK${k}`, 'Q', `Q${k}`, 'in']]), ['JK0', 'Q', 'JK1', 'CLK'], ['JK1', 'Q', 'JK2', 'CLK']]) },
+  { about: 'Two select switches pick which input reaches the lamp.', build: () => logic('4-to-1 multiplexer', {}, [
+    ...[0, 1, 2, 3].map((k) => [`I${k}`, 'logic-switch', 0, 3 * k - 4, 0, { on: k === 1 ? '1' : '0' }]), ['MUX1', 'mux', 9, 1, 0, { size: 4 }], ['S1', 'logic-switch', 3, 11, 0, {}], ['S0', 'logic-switch', 14, 11, 2, {}], ['Y', 'logic-lamp', 16, 1, 0, {}],
+  ], [...[0, 1, 2, 3].map((k) => [`I${k}`, 'out', 'MUX1', `I${k}`]), ['S1', 'out', 'MUX1', 'S1'], ['S0', 'out', 'MUX1', 'S0'], ['MUX1', 'Y', 'Y', 'in']]) },
 ];

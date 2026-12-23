@@ -8,7 +8,8 @@ import { key, pinsOf, pinDefs, tidy, walk } from './geometry.js';
 import { route } from './router.js';
 
 export const VERSION = 1;
-export const emptyDoc = () => ({ version: VERSION, name: 'Untitled', parts: [], wires: [], traces: null, run: { mode: 'dc', start: 'empty', from: 10, to: 100000, perDecade: 40, source: null, stop: null, peak: false, db: true, vary: null } });
+// kind: 'circuit' for volts and amps, 'logic' for 0 and 1. The two never mix.
+export const emptyDoc = (kind = 'circuit') => ({ version: VERSION, kind, name: 'Untitled', parts: [], wires: [], traces: null, run: { mode: kind === 'logic' ? 'simulate' : 'dc', start: 'empty', from: 10, to: 100000, perDecade: 40, source: null, stop: null, peak: false, db: true, vary: null } });
 const copy = (d) => structuredClone(d);
 
 export function cleanWires(doc, library) {
@@ -164,9 +165,10 @@ export function readDoc(raw, library) {
   const bad = (why) => { throw new Error(`This file can't be opened: ${why}`); };
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.parts) || !Array.isArray(raw.wires)) bad("it isn't a Circuit Lab circuit.");
   if (raw.version > VERSION) bad('it was made by a newer version. Reload the app to update it.');
-  const int = Number.isInteger, seen = new Set();
+  const int = Number.isInteger, seen = new Set(), kind = raw.kind === 'logic' ? 'logic' : 'circuit';
   const parts = raw.parts.map((p) => {
     const def = Object.hasOwn(library, p?.type) ? library[p.type] : bad(`it uses a part this version doesn't have (${String(p?.type).slice(0, 30)}).`);
+    if (!!def.digital !== (kind === 'logic')) bad('it mixes logic parts with ordinary parts.');
     if (!int(p.x) || !int(p.y) || !int(p.rot)) bad('a part has no proper position.');
     const id = String(p.id);
     if (!/^[A-Za-z0-9_]{1,10}$/.test(id) || seen.has(id)) bad('part names are missing or repeated.');
@@ -174,7 +176,7 @@ export function readDoc(raw, library) {
     const params = {};
     for (const s of def.params) {
       const v = p.params?.[s.key];
-      params[s.key] = s.choices ? (s.choices.some(([c]) => c === v) ? v : s.default) : (typeof v === 'number' && Number.isFinite(v) ? v : s.default);
+      params[s.key] = s.choices ? (s.choices.find(([c]) => String(c) === String(v))?.[0] ?? s.default) : (typeof v === 'number' && Number.isFinite(v) ? v : s.default);
     }
     return { id, type: p.type, x: p.x, y: p.y, rot: p.rot & 3, params };
   });
@@ -183,16 +185,16 @@ export function readDoc(raw, library) {
     for (let k = 1; k < w.length; k++) if (w[k][0] !== w[k - 1][0] && w[k][1] !== w[k - 1][1]) bad('a wire is damaged.');
     return w.map((q) => [q[0], q[1]]);
   });
-  const base = emptyDoc(), run = { ...base.run };
+  const base = emptyDoc(kind), run = { ...base.run };
   for (const k of Object.keys(run)) {
     const v = raw.run?.[k], num = ['from', 'to', 'perDecade', 'stop'].includes(k);
     if (num ? typeof v === 'number' && v > 0 : v != null && (typeof run[k] === typeof v || k === 'source')) run[k] = v;
   }
-  if (!['dc', 'time', 'phasor', 'sweep', 'vary'].includes(run.mode)) run.mode = 'dc';
+  if (!(kind === 'logic' ? ['simulate', 'truth'] : ['dc', 'time', 'phasor', 'sweep', 'vary']).includes(run.mode)) run.mode = base.run.mode;
   const v = raw.run?.vary, vp = v && parts.find((p) => p.id === v.part), vs = vp && library[vp.type].params.find((s) => s.key === v.param && !s.choices);
   run.vary = vs ? { part: v.part, param: v.param, ...Object.fromEntries(['from', 'to', 'count'].filter((k) => Number.isFinite(v[k])).map((k) => [k, v[k]])) } : null;
   if (!seen.has(run.source)) run.source = null;
-  const traces = Array.isArray(raw.traces) ? raw.traces.slice(0, 6).map((t) => (typeof t === 'string' && seen.has(t.split(':')[0]) ? t : null)) : null;
+  const traces = Array.isArray(raw.traces) ? raw.traces.slice(0, kind === 'logic' ? 24 : 6).map((t) => (typeof t === 'string' && seen.has(t.split(':')[0]) ? t : null)) : null;
   return cleanWires({ ...base, name: String(raw.name || 'Untitled').slice(0, 60), parts, wires, traces, run }, library);
 }
 

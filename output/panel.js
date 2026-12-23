@@ -15,9 +15,6 @@ const cellText = (c) => (c && typeof c === 'object' ? show(c.n, c.unit) : c);
 export class Panel {
   constructor(app) {
     this.app = app; this.res = null; this.view = 'graph';
-    for (const b of $('views').children) b.onclick = () => { this.view = b.dataset.view; this.render(); };
-    $('csv').onclick = () => this.saveCSV();
-    $('png').onclick = () => this.savePNG();
     $('closeResults').onclick = () => app.clearResults();
     new ResizeObserver(() => { if (this.res && this.chart) this.paint(); }).observe($('view'));
   }
@@ -36,7 +33,13 @@ export class Panel {
     return this.app.doc.traces.map((k, i) => { const t = this.all.find((x) => x.key === k); return t && { ...t, color: COLORS[i], slot: i }; }).filter(Boolean);
   }
 
-  show(res) { this.res = res; $('results').hidden = false; this.render(); }
+  show(res) {
+    this.res = res; $('results').hidden = false;
+    for (const b of $('views').children) b.onclick = () => { this.view = b.dataset.view; this.render(); };
+    $('csv').onclick = () => this.saveCSV();
+    $('png').onclick = () => this.savePNG();
+    this.render();
+  }
   hide() { this.res = null; this.chart = null; $('results').hidden = true; $('view').replaceChildren(); }
 
   render() {

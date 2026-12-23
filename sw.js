@@ -2,7 +2,7 @@
 // The version and file list are written by `node tools/stamp.js`. Run that
 // after any change, or phones will keep the old copy.
 // stamp:start
-const VERSION = 'bb9b9d00b701';
+const VERSION = 'fe9695e4b049';
 const FILES = [
  "./",
  "tests/",
@@ -35,8 +35,10 @@ const FILES = [
  "engine/time.js",
  "engine/vary.js",
  "index.html",
+ "logic/sim.js",
  "manifest.webmanifest",
  "output/files.js",
+ "output/logic-panel.js",
  "output/panel.js",
  "output/plot.js",
  "output/tables.js",
@@ -55,6 +57,28 @@ const FILES = [
  "parts/inductor.js",
  "parts/junction.js",
  "parts/led.js",
+ "parts/logic/and.js",
+ "parts/logic/chip.js",
+ "parts/logic/clock.js",
+ "parts/logic/constant.js",
+ "parts/logic/counter.js",
+ "parts/logic/d-flipflop.js",
+ "parts/logic/decoder.js",
+ "parts/logic/flipflop.js",
+ "parts/logic/gates.js",
+ "parts/logic/jk-flipflop.js",
+ "parts/logic/lamp.js",
+ "parts/logic/mux.js",
+ "parts/logic/nand.js",
+ "parts/logic/nor.js",
+ "parts/logic/not.js",
+ "parts/logic/or.js",
+ "parts/logic/seven-segment.js",
+ "parts/logic/sr-latch.js",
+ "parts/logic/switch-input.js",
+ "parts/logic/t-flipflop.js",
+ "parts/logic/xnor.js",
+ "parts/logic/xor.js",
  "parts/mosfet-common.js",
  "parts/nmos.js",
  "parts/opamp.js",
@@ -80,7 +104,8 @@ const FILES = [
  "tests/spice-reference.js",
  "tests/spice.test.js",
  "tests/stage2.test.js",
- "tests/stage3.test.js"
+ "tests/stage3.test.js",
+ "tests/stage4.test.js"
 ];
 // stamp:end
 const NAME = `circuit-lab-${VERSION}`;

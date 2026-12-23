@@ -6,6 +6,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export const SHEET_CSS = `
 .w,.sym{fill:none;stroke:#16264C;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .sym circle,.sym rect{fill:#FDFEFD}
+.w.one{stroke:#0E8A5F;stroke-width:3}.w.unknown{stroke:#7C8797;stroke-dasharray:5 5}
 .j{fill:#16264C}.loose{fill:#FDFEFD;stroke:#16264C;stroke-width:1.5}
 text{font-family:"Barlow Semi Condensed","Arial Narrow",sans-serif;fill:#16264C;font-size:14px}
 .id{font-weight:600}.val{fill:#3E4C6E}.mark{font-size:13px;text-anchor:middle;dominant-baseline:central}
@@ -27,7 +28,7 @@ function labels(part, def, reading) {
   if (def.isGround) return '';
   const name = `<tspan class="id">${esc(part.id)}</tspan>${value ? `<tspan class="val" dx="5">${esc(value)}</tspan>` : ''}`;
   const reads = reading || [];
-  if (c - a >= d - b) {
+  if (def.labelTop || c - a >= d - b) {
     lines.push(`<text class="halo" text-anchor="middle" x="${(a + c) / 2}" y="${b - 5}">${name}</text>`);
     reads.forEach((r, k) => lines.push(`<text class="halo read" text-anchor="middle" x="${(a + c) / 2}" y="${d + 17 + k * 17}">${esc(r)}</text>`));
   } else {
@@ -60,7 +61,7 @@ export function sheet(doc, library, ui = {}) {
     out.push(`<rect class="${bad.has(p.id) ? 'badbox' : 'selbox'}" x="${a - 5}" y="${b - 5}" width="${c - a + 10}" height="${d - b + 10}" rx="5"/>`);
   }
   doc.wires.forEach((w, i) => { if (ui.selected?.wire === i) out.push(`<path class="selwire" d="${line(w)}"/>`); });
-  for (const w of doc.wires) out.push(`<path class="w" d="${line(w)}"/>`);
+  for (const w of doc.wires) out.push(`<path class="w${ui.level ? ` ${ui.level(w)}` : ''}" d="${line(w)}"/>`);
   for (const p of doc.parts) out.push(`<g transform="translate(${p.x * U} ${p.y * U})">${lit(library[p.type], p, ui.results?.[p.id])}${symbol(library[p.type], p.params, p.rot, ui.live?.[p.id])}</g>`);
   for (const [k, c] of count) {
     const [x, y] = k.split(',').map((v) => v * U);
@@ -90,7 +91,7 @@ export function bounds(doc, library) {
   let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
   const grow = (x, y) => { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); };
   for (const p of doc.parts) {
-    const q = boxOf(p, library[p.type]), tall = q[3] - q[1] > q[2] - q[0];
+    const q = boxOf(p, library[p.type]), tall = !library[p.type].labelTop && q[3] - q[1] > q[2] - q[0];
     grow(q[0] - 0.5, q[1] - (tall ? 0.3 : 1.2)); grow(q[2] + (tall ? 4 : 0.5), q[3] + 0.5);
   }
   for (const w of doc.wires) for (const p of w) grow(...p);
