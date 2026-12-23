@@ -646,10 +646,6 @@ if (fromBench) app.toast(notes.length ? `Drawn from your bench. Left out: ${note
 
 if ('serviceWorker' in navigator) {
   let had = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; });
-  navigator.serviceWorker.register('sw.js').then((reg) => {
-    const offer = (w) => { if (w && navigator.serviceWorker.controller) app.toast('An update is ready.', ['Use it now', () => w.postMessage('go')]); };
-    offer(reg.waiting);
-    reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'installed') offer(w); }); });
-  }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) { had = true; return; } if ($('undo').disabled) return location.reload(); app.toast('An update is ready.', ['Use it now', () => location.reload()]); });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
 }

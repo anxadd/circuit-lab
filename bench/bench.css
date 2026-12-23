@@ -96,3 +96,4 @@ select option { background: #191918; }
 
 #panel dl:has(dd:nth-of-type(8)) { gap: 1px 10px; }
 #panel dl:has(dd:nth-of-type(8)) dd { font-size: 16px; }
+#top #update { background: var(--amber); color: #1C1204; border-radius: 10px; min-height: 44px; }

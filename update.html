@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Updating Circuit Lab</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#141413;color:#EFECE5;font:20px "Arial Narrow",system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}a{color:#FFAE3B}</style></head>
+<body><p id="say" role="status">Getting the newest version</p>
+<script>
+// Throws away the app's stored copy, downloads everything again, then opens it.
+// Saved benches and drawings are kept: they live in localStorage, not here.
+(async function () {
+  try { for (const r of await navigator.serviceWorker.getRegistrations()) if (r.scope.startsWith(new URL('./', location.href).href)) await r.unregister(); } catch (e) {}
+  try { for (const k of await caches.keys()) if (k.startsWith('circuit-lab-')) await caches.delete(k); } catch (e) {}
+  try {
+    const list = await (await fetch('sw.js', { cache: 'reload' })).text(), files = JSON.parse(list.match(/FILES = (\[[\s\S]*?\]);/)[1]); let n = 0;
+    await Promise.all(files.map((f) => fetch(f, { cache: 'reload' }).catch(() => {}).then(() => { document.getElementById('say').textContent = `Getting the newest version, ${++n} of ${files.length} files`; })));
+    location.replace('./');
+  } catch (e) { document.getElementById('say').innerHTML = 'Couldn’t download it. Check your internet, then <a href="update.html">try again</a>.'; }
+})();
+</script></body></html>

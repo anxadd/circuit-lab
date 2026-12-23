@@ -2,7 +2,7 @@
 // The version and file list are written by `node tools/stamp.js`. Run that
 // after any change, or phones will keep the old copy.
 // stamp:start
-const VERSION = '23d24d86fb0f';
+const VERSION = '2c108bbb852c';
 const FILES = [
  "./",
  "tests/",
@@ -231,12 +231,15 @@ const FILES = [
  "tests/stage3.test.js",
  "tests/stage4.test.js",
  "tests/stage5.test.js",
+ "update.html",
  "vendor/three.js"
 ];
 // stamp:end
 const NAME = `circuit-lab-${VERSION}`;
 
-self.addEventListener('install', (e) => e.waitUntil(caches.open(NAME).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))));
+// A new version takes over as soon as it has fully downloaded. The page then
+// reloads itself, unless you are in the middle of something.
+self.addEventListener('install', (e) => e.waitUntil(caches.open(NAME).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('circuit-lab-') && k !== NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('message', (e) => { if (e.data === 'go') self.skipWaiting(); });
 self.addEventListener('fetch', (e) => {

@@ -199,10 +199,8 @@ async function start() {
 }
 start();
 if ('serviceWorker' in navigator) {
-  let had = !!navigator.serviceWorker.controller; const updating = had;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; });
-  navigator.serviceWorker.register('sw.js').then((reg) => {
-    const offer = (w) => { if (w && updating) note('An update is ready.', false, ['Use it now', () => w.postMessage('go')]); };
-    offer(reg.waiting); reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'installed') offer(w); }); });
-  }).catch(() => {});
+  let had = !!navigator.serviceWorker.controller; // everything is saved as you go, so reloading loses only the undo steps
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) { had = true; return; } if (!past.length) return location.reload(); $('update').hidden = false; });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => { r.update().catch(() => {}); document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
 }
+$('update').onclick = () => location.reload();
