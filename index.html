@@ -126,10 +126,19 @@
   var looking = false;
   function findBad() { if (looking) return; looking = true; Promise.all([].map.call(document.querySelectorAll('link[rel=modulepreload]'), function (l) { return fetch(l.href).then(function (r) { return r.ok ? null : l.href + ' (error ' + r.status + ')'; }, function () { return l.href + ' (blocked, or no connection)'; }); })).then(function (bad) { bad = bad.filter(Boolean); if (bad.length) why('A part of the app didn’t download.', bad.slice(0, 4).join('\n') + (bad.length < 5 && navigator.onLine ? '\nAn ad blocker may be stopping it. Try turning it off for this site.' : '')); }); }
   window.boot = { ready: function () { done = true; $('boot').hidden = true; }, step: function (t) { if ($('bootFix').hidden) $('bootSay').textContent = t; }, crash: function (e) { done = false; why('The bench stopped because of an error.', String((e && (e.stack || e.message)) || e).slice(0, 500)); } };
-  addEventListener('error', function (e) { var f = e.target && (e.target.src || e.target.href); if (f && /\.js/.test(f)) { why('A part of the app didn’t download.', f); findBad(); } else if (e.message) why('The bench couldn’t start.', e.message + ' (' + (e.filename || '').split('/').slice(-2).join('/') + ':' + e.lineno + ')'); }, true);
+  addEventListener('error', function (e) { var f = e.target && (e.target.src || e.target.href); if (f && /\.js/.test(f)) { why('A part of the app didn’t download.', f); if (navigator.onLine && firstTry()) refresh(); else findBad(); } else if (e.message && !done && /import|export|module/i.test(e.message) && navigator.onLine && firstTry()) refresh(); else if (e.message) why('The bench couldn’t start.', e.message + ' (' + (e.filename || '').split('/').slice(-2).join('/') + ':' + e.lineno + ')'); }, true);
   addEventListener('unhandledrejection', function (e) { why('The bench couldn’t start.', String((e.reason && (e.reason.stack || e.reason.message)) || e.reason).slice(0, 500)); });
   setTimeout(function () { if (!done && $('bootFix').hidden) why('This is taking longer than it should.', 'Stopped at: ' + $('bootSay').textContent); }, 25000);
-  $('bootFix').onclick = async function () { try { for (var r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (var k of await caches.keys()) if (k.indexOf('circuit-lab-') === 0) await caches.delete(k); } catch (e) {} location.reload(); };
+  // Browsers may keep GitHub's files for 10 minutes, so after an update old and
+  // new ones can get mixed. This fetches every file again, past that cache.
+  async function refresh() {
+    $('bootFix').disabled = true; $('bootSay').textContent = 'Downloading the app again'; $('bootWhy').hidden = true;
+    try { for (var r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (var k of await caches.keys()) if (k.indexOf('circuit-lab-') === 0) await caches.delete(k); } catch (e) {}
+    try { var page = await (await fetch(location.pathname, { cache: 'reload' })).text(), files = []; page.replace(/(?:href|src)="([^":#]+\.(?:js|css))"/g, function (_, f) { files.push(f); }); await Promise.all(files.map(function (f) { return fetch(f, { cache: 'reload' }).catch(function () {}); })); } catch (e) {}
+    location.reload();
+  }
+  function firstTry() { try { if (Date.now() - Number(sessionStorage.getItem('circuit-lab.refreshed') || 0) < 60000) return false; sessionStorage.setItem('circuit-lab.refreshed', Date.now()); return true; } catch (e) { return false; } }
+  $('bootFix').onclick = refresh;
 })();
 </script>
 <canvas id="view" tabindex="0" aria-label="3D bench. Drag to look around, scroll or pinch to zoom."></canvas>
