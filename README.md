@@ -47,6 +47,8 @@ This updates the version in `sw.js`. Without it, devices that already have the a
 
 ## Adding a part
 
+Before naming a new file, remember that ad blockers block by file name. `rtd.js` is on EasyPrivacy, and one blocked file stops the whole app.
+
 Copy the closest file in `parts/`, change it, and add it to the list in `parts/index.js`. A part file describes:
 
 - `pins`, `box`, `draw`: how it looks, in grid units (one unit is 20 px)

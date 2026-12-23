@@ -2,7 +2,7 @@
 // The version and file list are written by `node tools/stamp.js`. Run that
 // after any change, or phones will keep the old copy.
 // stamp:start
-const VERSION = 'c68042db29c2';
+const VERSION = '748fd45f2e0a';
 const FILES = [
  "./",
  "tests/",
@@ -143,10 +143,10 @@ const FILES = [
  "parts/mosfet-common.js",
  "parts/nmos.js",
  "parts/opamp.js",
+ "parts/platinum-sensor.js",
  "parts/pmos.js",
  "parts/potentiometer.js",
  "parts/resistor.js",
- "parts/rtd.js",
  "parts/scope.js",
  "parts/sensor-resistor.js",
  "parts/signal-common.js",

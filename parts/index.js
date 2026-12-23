@@ -24,7 +24,7 @@ import opamp from './opamp.js';
 import motor from './dc-motor.js';
 import pot from './potentiometer.js';
 import thermistor from './thermistor.js';
-import rtd from './rtd.js';
+import rtd from './platinum-sensor.js';
 import lm35 from './lm35.js';
 import strain from './strain-gauge.js';
 
