@@ -1,8 +1,10 @@
 # Circuit Lab
 
-A circuit simulator that runs in the browser, on a laptop or a phone, with or without internet. Plain HTML, CSS and JavaScript: no libraries, no build step.
+A circuit simulator that runs in the browser, on a laptop or a phone, with or without internet. No build step. The only library is three.js, for the 3D view, and it is included in `vendor/`.
 
-It has two kinds of sheet:
+**The bench** (`index.html`) is a 3D breadboard with a power supply, multimeter, oscilloscope and signal generator. It runs live while you wire. Holes are joined underneath as on a real board, and parts burn out when they carry too much.
+
+**The blueprint** (`blueprint.html`) is a drawing editor for schematics, graphs and lab reports. It has two kinds of sheet:
 
 - **Circuits**: passive parts, transformers, sources, meters, diodes, Zeners, LEDs, transistors, MOSFETs, op-amps, a DC motor and sensors. Modes are DC, Time, Phasor, Sweep (frequency) and Vary (any setting, for curves).
 - **Logic**: gates, flip-flops, counter, multiplexer, 7-segment decoder and display. It runs live with a timing diagram, and makes truth tables.
@@ -38,6 +40,7 @@ This updates the version in `sw.js`. Without it, devices that already have the a
 | `engine/` | Solves circuits. Knows nothing about specific parts. |
 | `logic/` | Runs logic circuits. Separate from `engine/`. |
 | `parts/` | One file per part. Logic parts are in `parts/logic/`. |
+| `bench/` | The 3D bench. `model.js` is what's plugged in where, `runner.js` keeps it running, `stage.js` draws it, and `parts/` has one file per physical part. |
 | `editor/` | Drawing, wiring, undo, saving. |
 | `output/` | Graphs, tables, exports. |
 | `tests/` | Known-answer tests. |
@@ -60,8 +63,13 @@ Copy the closest file in `parts/`, change it, and add it to the list in `parts/i
 
 A logic part is simpler: `pins` with a direction, and `evaluate(inputs, memory, params)`.
 
+A bench part goes in `bench/parts/`. It has `pins` (or `bendy` legs), `circuit()` saying which engine parts it is made of, `build()` for its 3D model, and `stress()` for what burns it out.
+
 ## Not covered
 
+- The bench has no chips yet, and it can't be turned into a blueprint drawing.
+- Burn-out limits are typical datasheet ratings and the time taken is a guess. Damaged parts always fail open.
+- 3D speed has not been measured on a real phone or graphics card.
 - Semiconductors have no capacitance or switching delay, stay at 27 °C and never fail.
 - Op-amps have no slew rate, offset or output resistance. Transformer cores never saturate.
 - Logic gates all share one delay, and glitches are not drawn.

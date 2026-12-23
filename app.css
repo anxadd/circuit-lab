@@ -30,6 +30,8 @@ input, select { border: 1px solid #9DB8AB; background: #fff; border-radius: 4px;
 #top { grid-area: top; display: flex; align-items: center; gap: 6px; padding: 0 10px; color: #fff; min-width: 0; }
 #top button { background: transparent; border-color: transparent; color: #fff; }
 #top button:hover:not(:disabled) { background: rgba(255,255,255,.12); }
+#top a { color: #fff; text-decoration: none; font-weight: 500; padding: 8px 12px; border-radius: 4px; white-space: nowrap; }
+#top a:hover { background: rgba(255,255,255,.12); }
 #name { flex: 1 1 auto; max-width: 420px; margin-right: auto; background: transparent; border-color: transparent; color: #fff; font-weight: 600; font-size: 19px; text-overflow: ellipsis; }
 #name:hover { border-color: rgba(255,255,255,.35); }
 #name:focus { background: #fff; color: var(--ink); }

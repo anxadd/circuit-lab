@@ -2,7 +2,7 @@
 // The version and file list are written by `node tools/stamp.js`. Run that
 // after any change, or phones will keep the old copy.
 // stamp:start
-const VERSION = '19b798647520';
+const VERSION = '23e0d132793a';
 const FILES = [
  "./",
  "tests/",
@@ -16,6 +16,37 @@ const FILES = [
  "assets/icon.svg",
  "assets/report/Lexend-bold.ttf",
  "assets/report/Lexend-regular.ttf",
+ "bench/app.js",
+ "bench/bench.css",
+ "bench/board.js",
+ "bench/electric.js",
+ "bench/examples.js",
+ "bench/keep.js",
+ "bench/kit.js",
+ "bench/model.js",
+ "bench/panel.js",
+ "bench/parts/battery-9v.js",
+ "bench/parts/capacitor-ceramic.js",
+ "bench/parts/capacitor-electrolytic.js",
+ "bench/parts/diode.js",
+ "bench/parts/generator.js",
+ "bench/parts/index.js",
+ "bench/parts/inductor.js",
+ "bench/parts/led.js",
+ "bench/parts/motor.js",
+ "bench/parts/multimeter.js",
+ "bench/parts/oscilloscope.js",
+ "bench/parts/panel-meter.js",
+ "bench/parts/potentiometer.js",
+ "bench/parts/push-button.js",
+ "bench/parts/resistor.js",
+ "bench/parts/slide-switch.js",
+ "bench/parts/supply.js",
+ "bench/parts/transistor.js",
+ "bench/parts/zener.js",
+ "bench/runner.js",
+ "bench/stage.js",
+ "blueprint.html",
  "editor/document.js",
  "editor/examples.js",
  "editor/flow.js",
@@ -32,6 +63,7 @@ const FILES = [
  "engine/dc.js",
  "engine/errors.js",
  "engine/index.js",
+ "engine/live.js",
  "engine/matrix.js",
  "engine/solve.js",
  "engine/stability.js",
@@ -111,6 +143,7 @@ const FILES = [
  "parts/waveforms.js",
  "parts/windings.js",
  "parts/zener.js",
+ "tests/bench.test.js",
  "tests/editor.test.js",
  "tests/engine.test.js",
  "tests/flow.test.js",
@@ -123,7 +156,8 @@ const FILES = [
  "tests/stage2.test.js",
  "tests/stage3.test.js",
  "tests/stage4.test.js",
- "tests/stage5.test.js"
+ "tests/stage5.test.js",
+ "vendor/three.js"
 ];
 // stamp:end
 const NAME = `circuit-lab-${VERSION}`;

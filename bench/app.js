@@ -1,0 +1,189 @@
+// Joins the bench, the 3D view and the running circuit. Every change goes
+// through commit(), so undo, saving and the simulation can't drift apart.
+import { PARTS, LIST } from './parts/index.js';
+import { BENCH_LIBRARY } from './electric.js';
+import { Stage } from './stage.js';
+import { Runner } from './runner.js';
+import { Panel, el, COLOURS } from './panel.js';
+import { EXAMPLES } from './examples.js';
+import { format } from '../parts/units.js';
+import { download, safeName, toCSV } from '../output/files.js';
+import * as Keep from './keep.js';
+import * as M from './model.js';
+import { Vector3 as V3 } from '../vendor/three.js';
+
+const $ = (id) => document.getElementById(id), view = $('view'), body = document.body, small = matchMedia('(max-width: 760px), (max-height: 480px)');
+let stage;
+try { stage = new Stage(view, PARTS); } catch (e) { $('nogl').hidden = false; for (const n of ['parts', 'dock', 'top']) $(n).hidden = true; throw e; }
+document.fonts?.load('600 20px "Barlow Semi Condensed"').catch(() => {});
+
+const past = [], future = [];
+let picked = null, tool = null, colour = COLOURS[0][0], drag = null, soft = null, noteFor = '';
+const app = (window.lab = {
+  doc: M.newBench(), parts: PARTS, stage,
+  setParam(id, change, isSoft) { if (isSoft && !soft) soft = app.doc; const n = M.setParam(app.doc, id, change); isSoft ? preview(n) : commit(n); },
+  settle() { if (!soft) return; const from = soft, to = app.doc; soft = null; app.doc = from; commit(to); },
+  repair(id) { const n = structuredClone(app.doc); delete M.find(n, id).broken; delete app.runner.kept[id]; app.runner.state[id] = {}; commit(n); note(); },
+  flip(id) { const n = structuredClone(app.doc), q = M.find(n, id); q.legs.reverse(); commit(n); },
+  turn(id) { const q = M.find(app.doc, id); if (!q) return; const [x, z] = spotOf(q); for (let k = 1; k < 4; k++) { const r = M.moveItem(app.doc, PARTS, id, x, z, ((q.rot || 0) + k) & 3); if (r.doc) return commit(r.doc); } toast('There’s no room to turn it there.'); },
+  duplicate(id) { const q = M.find(app.doc, id); place(q.type, { ...q.params }, q.rot); },
+  remove(id) { pick(null); commit(M.remove(app.doc, id, PARTS)); },
+  paint(id, c) { const n = structuredClone(app.doc); n.wires.find((w) => w.id === id).colour = c; colour = c; swatch(); commit(n); },
+  scopeCSV(id) { const log = app.runner.stateOf(id).log || []; if (!log.length) return toast('The scope hasn’t recorded anything yet.'); download(`${safeName(app.doc.name)}-scope.csv`, new Blob([toCSV([{ csvHeads: ['Time (s)', 'Channel 1 (V)', 'Channel 2 (V)'], rows: log.map((r) => r.map((v) => v ?? '')) }])], { type: 'text/csv' })); },
+});
+const runner = (app.runner = new Runner(PARTS, BENCH_LIBRARY, { onBreak(q, why, kind) {
+  const n = structuredClone(app.doc); M.find(n, q.id).broken = true; stage.boom(q.id, kind); commit(n); sound(kind);
+  const what = kind === 'fuse' ? `${q.id} blew its fuse: ${why}.` : `${q.id} burnt out: ${why}.`; note(what, true, [kind === 'fuse' ? 'Replace fuse' : 'Replace it', () => app.repair(q.id)]);
+} }));
+const panel = new Panel($('panel'), app);
+
+// ---- changes ----
+function preview(doc) { app.doc = doc; runner.update(doc); stage.set(doc, picked); panel.show(picked); trouble(); }
+function commit(doc, { fresh = false } = {}) {
+  if (!fresh) { past.push(app.doc); if (past.length > 200) past.shift(); future.length = 0; }
+  if (picked && !M.find(doc, picked) && !doc.wires.some((w) => w.id === picked)) picked = null;
+  preview(doc); Keep.autosave(doc); $('name').value = doc.name; $('undo').disabled = !past.length; $('redo').disabled = !future.length; document.title = `${doc.name} in Circuit Lab`;
+}
+function step(from, to) { if (!from.length || drag) return; cancel(); to.push(app.doc); const d = from.pop(); preview(d); Keep.autosave(d); $('name').value = d.name; if (picked && !M.find(d, picked) && !d.wires.some((w) => w.id === picked)) pick(null); $('undo').disabled = !past.length; $('redo').disabled = !future.length; }
+function load(doc) { cancel(); picked = null; past.length = future.length = 0; runner.kept = {}; runner.state = {}; runner.sim = null; runner.time = 0; note(); commit(doc, { fresh: true }); near = false; fit(true); }
+function trouble() { const e = runner.error, t = e ? e.message.replace(/^This circuit/, 'The circuit') : ''; if (t === noteFor) return; if (t) note(t, true); else if (noteFor) note(); noteFor = t; }
+function pick(id) { picked = id; stage.pick2(id); panel.show(id); }
+const spotOf = (q) => { if (!q.legs) return [q.x, q.z]; const w = M.where(app.doc, q.legs[0], PARTS); return [w[0], w[2]]; };
+
+// ---- tools ----
+function cancel() { tool = null; stage.clearGhost(); stage.rings([]); $('wire').setAttribute('aria-pressed', false); $('colours').hidden = true; view.style.cursor = ''; for (const b of $('tray').querySelectorAll('[aria-pressed=true]')) b.setAttribute('aria-pressed', false); if (hintUp) note(); }
+let hintUp = false;
+function hint(t) { note(t); hintUp = true; }
+function place(type, params = {}, rot = 0) { cancel(); pick(null); if (small.matches) body.classList.remove('parts'); tool = { kind: 'place', type, params, rot, key: '' }; $('tray').querySelector(`[data-type=${type}]`)?.setAttribute('aria-pressed', true); view.style.cursor = 'crosshair'; hint(matchMedia('(pointer: coarse)').matches ? `Tap where the ${PARTS[type].name.toLowerCase()} should go.` : `Click where the ${PARTS[type].name.toLowerCase()} should go. R turns it.`); }
+function wireTool() { if (tool?.kind === 'wire') return cancel(); cancel(); pick(null); tool = { kind: 'wire', from: null }; $('wire').setAttribute('aria-pressed', true); $('colours').hidden = false; view.style.cursor = 'crosshair'; hint('Tap a hole or terminal, then where the other end goes.'); }
+function aimPart(x, y) { // show the part where it would land
+  const at = stage.spot(x, y); if (!at) return; const def = PARTS[tool.type]; let r = M.addItem(app.doc, PARTS, tool.type, at[0], at[1], tool.rot, tool.params);
+  const key = JSON.stringify(r.doc ? M.find(r.doc, r.id) : at.map((v) => Math.round(v * 2))); if (key === tool.key) return; tool.key = key; tool.result = r; tool.at = [x, y]; stage.ghost(r.doc, r.id);
+  if (r.doc) { const q = M.find(r.doc, r.id); stage.rings((def.bendy || def.plugs ? M.legs(r.doc, q, PARTS) : []).filter(M.isHole).map((p) => M.where(r.doc, p, PARTS))); } else stage.rings([]);
+}
+function drop() { const r = tool.result; if (!r?.doc) return toast(r?.error || 'It can’t go there.'); cancel(); picked = r.id; commit(r.doc); }
+function wireAt(p) {
+  if (!p) return; if (!tool.from) { tool.from = p; stage.rings([M.where(app.doc, p, PARTS)]); return; }
+  const r = M.addWire(app.doc, PARTS, tool.from, p, colour); if (r.error) toast(r.error); else commit(r.doc); tool.from = null; stage.clearGhost(); stage.rings([]);
+}
+
+// ---- pointer ----
+const touches = new Set(); let down = null;
+view.addEventListener('pointerdown', (e) => {
+  touches.add(e.pointerId); closeMenu(); if (touches.size > 1) { endDrag(true); down = null; return; } if (e.button !== 0) return;
+  view.focus({ preventScroll: true }); const touch = e.pointerType !== 'mouse'; down = { x: e.clientX, y: e.clientY, touch, id: e.pointerId, t: performance.now() };
+  if (tool?.kind === 'place') { aimPart(e.clientX, e.clientY); return; } if (tool?.kind === 'wire') { const p = stage.socket(e.clientX, e.clientY, touch); if (p) { down.pull = p; stage.orbit.enabled = false; if (!tool.from) stage.rings([M.where(app.doc, p, PARTS)]); } return; }
+  const h = stage.under(e.clientX, e.clientY, touch); down.hit = h;
+  if (h?.control) { const q = M.find(app.doc, h.id); if (h.control.press) { stage.orbit.enabled = false; runner.press(h.id, true); down.pressing = h.id; stage.dirty = true; return; } if (h.control.drag) { stage.orbit.enabled = false; down.knob = { id: h.id, ...h.control, from: q.params[h.control.drag] }; pick(h.id); return; } return; }
+  if (h && (h.handle || h.end != null || (!h.board && (!touch || h.id === picked)) || (h.board && h.id === picked && !touch))) { stage.orbit.enabled = false; down.grab = h; return; }
+  if (!touch) { const p = stage.socket(e.clientX, e.clientY, false); if (p && (!h || h.board)) { stage.orbit.enabled = false; down.pull = p; } }
+}, { capture: true });
+
+view.addEventListener('pointermove', (e) => {
+  const touch = e.pointerType !== 'mouse'; if (!down || down.id !== e.pointerId) { if (!touch && !e.buttons) hover(e.clientX, e.clientY); return; } $('tip').hidden = true;
+  const dx = e.clientX - down.x, dy = e.clientY - down.y; if (!down.moved && Math.hypot(dx, dy) < (touch ? 9 : 4)) return; down.moved = true;
+  if (down.knob) { const k = down.knob, s = PARTS[M.find(app.doc, k.id).type].params.find((p) => p.key === k.drag), by = dx - dy; let v; if (k.list) { const n = s.choices.length, at = s.choices.findIndex(([c]) => c === k.from); v = s.choices[Math.max(0, Math.min(n - 1, at + Math.round(by / 26)))][0]; } else if (k.log) v = Number(Math.max(s.min, Math.min(s.max, k.from * 10 ** (by / 160))).toPrecision(2)); else { const st = s.step || 1; v = Number((Math.round(Math.max(s.min, Math.min(s.max, k.from + by * k.per)) / st) * st).toFixed(4)); } if (v !== M.find(app.doc, k.id).params[k.drag]) { app.setParam(k.id, { [k.drag]: v }, true); say(e.clientX, e.clientY, s.choices ? s.choices.find(([c]) => c === v)[1] : s.unit === '%' ? `${Math.round(v)}%` : format(v, s.unit)); } return; }
+  if (down.grab) return dragTo(e.clientX, e.clientY, touch);
+  if (down.pull) { const p = stage.socket(e.clientX, e.clientY, touch), g = p || stage.spot(e.clientX, e.clientY); if (g && String(g) !== down.last && !M.same(g, down.pull)) { down.last = String(g); down.to = p; stage.draft(app.doc, down.pull, g, colour); stage.rings([down.pull, ...(p ? [p] : [])].map((q) => M.where(app.doc, q, PARTS))); } return; }
+  if (tool?.kind === 'place' && !touch) aimPart(e.clientX, e.clientY);
+});
+function dragTo(x, y, touch) {
+  if (!drag) { drag = { from: app.doc, id: down.grab.id, end: down.grab.end, key: '' }; pick(drag.id); const q = M.find(app.doc, drag.id), g = stage.spot(down.x, down.y) || [0, 0], s = q ? spotOf(q) : [0, 0]; drag.off = [s[0] - g[0], s[1] - g[1]]; }
+  const d = drag, w = d.from.wires.find((q) => q.id === d.id), lift = touch ? 34 : 0; let r;
+  if (d.end != null) { const p = stage.socket(x, y - lift, touch) || stage.spot(x, y - lift); if (!p) return; const to = Array.isArray(p) ? M.snap(app.doc, ...p, 0) : p; if (String(to) === d.key) return; d.key = String(to); r = M.moveEnd(d.from, PARTS, d.id, d.end, to); }
+  else if (w) return;
+  else { const g = stage.spot(x, y); if (!g) return; const q = M.find(d.from, d.id), board = q.type === 'board'; let a = [g[0] + d.off[0], g[1] + d.off[1]].map((v) => Math.max(-80, Math.min(80, Math.round(v * (board ? 1 : 2)) / (board ? 1 : 2)))); if (String(a) === d.key) return; d.key = String(a); r = M.moveItem(d.from, PARTS, d.id, a[0], a[1]); }
+  if (r.doc) { d.error = null; d.last = r.doc; preview(r.doc); const q = M.find(r.doc, d.id), p = w ? [r.doc.wires.find((v) => v.id === d.id)].flatMap((v) => [v.a, v.b]) : q.tips ? [q.tips[d.end]] : M.legs(r.doc, q, PARTS); stage.rings(p.filter((v) => v && M.isHole(v)).map((v) => M.where(r.doc, v, PARTS))); } else d.error = r.error;
+}
+function endDrag(abort) {
+  if (drag) { const d = drag; drag = null; app.doc = d.from; if (!abort && d.last) commit(d.last); else preview(d.from); if (d.error && !abort) toast(d.error); stage.rings([]); }
+  if (down?.pressing) runner.press(down.pressing, false); if (down?.knob) app.settle(); if (down?.pull) { stage.clearGhost(); stage.rings([]); } stage.orbit.enabled = true;
+}
+function up(e) {
+  touches.delete(e.pointerId); if (!down || down.id !== e.pointerId) return; const d = down, dragging = !!drag; endDrag(e.type === 'pointercancel'); down = null; $('tip').hidden = true; if (e.type === 'pointercancel') return;
+  if (d.pull && d.moved) { if (d.to) { const r = M.addWire(app.doc, PARTS, d.pull, d.to, colour); if (r.error) toast(r.error); else commit(r.doc); } if (tool?.from) tool.from = null; return; }
+  if (d.moved) return;
+  if (tool?.kind === 'place') { aimPart(e.clientX, e.clientY); return drop(); } if (tool?.kind === 'wire') return wireAt(stage.socket(e.clientX, e.clientY, d.touch));
+  if (d.hit?.control?.tap) { const q = M.find(app.doc, d.hit.id); if (picked !== q.id) pick(q.id); return commit(M.setParam(app.doc, q.id, d.hit.control.tap(q.params))); }
+  if (d.pressing) return pick(d.pressing); if (!dragging) pick(d.hit?.id ?? null);
+}
+addEventListener('pointerup', up); addEventListener('pointercancel', up); view.addEventListener('pointerleave', () => { $('tip').hidden = true; if (!drag && !tool) stage.rings([]); }); view.addEventListener('contextmenu', (e) => e.preventDefault());
+view.addEventListener('dblclick', (e) => { const h = stage.under(e.clientX, e.clientY); if (h && !h.board && !h.control) app.turn(h.id); });
+
+let hovered = '';
+function hover(x, y) {
+  if (tool?.kind === 'place') return aimPart(x, y); const h = tool ? null : stage.under(x, y), p = !h || h.board ? stage.socket(x, y, false) : null;
+  if (tool?.kind === 'wire' && tool.from) { const g = p || stage.spot(x, y); if (g && !M.same(g, tool.from)) { stage.draft(app.doc, tool.from, g, colour); stage.rings([tool.from, ...(p ? [p] : [])].map((q) => M.where(app.doc, q, PARTS))); } return; }
+  view.style.cursor = tool ? 'crosshair' : h?.control ? 'pointer' : h && (!h.board || h.handle) ? 'grab' : p ? 'crosshair' : '';
+  if (p) { const v = runner.volts(p), strip = M.isHole(p) ? M.holeInfo(app.doc, p) : null; if (hovered !== p) { hovered = p; stage.rings(strip ? stage.stripHoles(strip) : [M.where(app.doc, p, PARTS)]); } say(x, y, `${strip ? holeName(p) : pinName(p)}${v == null ? '' : `: ${format(Math.abs(v) < 1e-9 ? 0 : v, 'V', 3)}`}`); }
+  else { if (hovered) { hovered = ''; stage.rings([]); } if (h && !h.board && !h.control) { const q = M.find(app.doc, h.id); say(x, y, q ? `${q.id}${PARTS[q.type].label(q.params, q) ? `, ${PARTS[q.type].label(q.params, q)}` : ''}` : 'Wire'); } else $('tip').hidden = true; }
+}
+const holeName = (p) => { const n = p.split('/')[1]; return /^[+-]/.test(n) ? `${n[0] === '+' ? '+' : '−'} rail` : `Hole ${n}`; }, pinName = (p) => { const [i, k] = p.split(':'), q = M.find(app.doc, i), d = PARTS[q.type]; return `${i} ${d.bendy ? d.ends?.[k] || 'leg' : d.pins(q.params)[k].name}`; };
+function say(x, y, t) { const n = $('tip'); n.textContent = t; n.hidden = false; n.style.left = `${Math.min(innerWidth - n.offsetWidth - 8, x + 14)}px`; n.style.top = `${Math.max(8, y - 38)}px`; }
+
+// ---- messages and sound ----
+function note(text, bad, action) { hintUp = false; const n = $('note'); n.hidden = !text; if (!text) return; n.classList.toggle('bad', !!bad); n.replaceChildren(el('span', { textContent: text }), ...(action ? [el('button', { textContent: action[0], onclick: action[1] })] : []), ...(bad ? [el('button', { textContent: 'Close', onclick: () => note() })] : [])); }
+let toastT; function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, 3200); }
+app.toast = toast;
+let audio; function sound(kind) { try { audio ||= new AudioContext(); const n = audio.createBuffer(1, audio.sampleRate * 0.3, audio.sampleRate), d = n.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * Math.exp(-k / (audio.sampleRate * (kind === 'fuse' ? 0.012 : 0.05))); const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(); f.type = 'lowpass'; f.frequency.value = kind === 'fuse' ? 5000 : 1100; g.gain.value = 0.5; s.buffer = n; s.connect(f).connect(g).connect(audio.destination); s.start(); } catch { /* sound is optional */ } }
+
+// ---- bars ----
+const swatch = () => { $('swatch').style.background = colour; for (const b of $('colours').children) b.setAttribute('aria-checked', b.dataset.c === colour); };
+$('colours').append(...COLOURS.map(([c, n]) => { const b = el('button', { title: n, ariaLabel: n, onclick: () => { colour = c; swatch(); } }); b.setAttribute('role', 'radio'); b.dataset.c = c; b.style.background = c; return b; })); swatch();
+const toggle = (id, key) => { $(id).onclick = () => { stage.show[key] = !stage.show[key]; stage.dirty = true; $(id).setAttribute('aria-pressed', stage.show[key]); }; }; toggle('current', 'current'); toggle('xray', 'xray'); toggle('dark', 'dark');
+$('wire').onclick = wireTool; let near = false; const fit = (now) => { near = small.matches && innerHeight > innerWidth && !near; stage.frameAll(now, inset(), near ? M.boards(app.doc).slice(0, 1).map((b) => b.id) : null); }; $('home').onclick = () => fit(false); $('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past);
+$('play').onclick = () => { runner.paused = !runner.paused; $('play').textContent = runner.paused ? 'Run' : 'Pause'; $('play').setAttribute('aria-pressed', runner.paused); };
+$('speed').onchange = () => { runner.speed = runner.pace = Number($('speed').value); };
+$('partsBtn').onclick = () => { const on = body.classList.toggle('parts'); $('partsBtn').setAttribute('aria-expanded', on); };
+$('name').onchange = () => { const n = structuredClone(app.doc); n.name = $('name').value.trim() || 'My bench'; commit(n); }; $('name').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') $('name').blur(); };
+const inset = () => (small.matches ? { top: 60 / innerHeight, bottom: 70 / innerHeight } : { left: 236 / innerWidth, top: 66 / innerHeight, bottom: 78 / innerHeight, right: 20 / innerWidth });
+
+function tray(pics) {
+  const word = $('find').value.trim().toLowerCase(), hits = LIST.filter((p) => !word || `${p.name} ${p.about} ${p.group}`.toLowerCase().includes(word)), groups = [...new Set(hits.map((p) => p.group))];
+  $('tray').replaceChildren(...groups.flatMap((g) => [el('h2', { textContent: g }), el('div', { className: 'row' }, ...hits.filter((p) => p.group === g).map((p) => { const b = el('button', { title: p.about, onclick: () => (tool?.type === p.type ? cancel() : place(p.type)) }, el('img', { src: pics[p.type], alt: '' }), el('span', { textContent: p.name })); b.dataset.type = p.type; b.setAttribute('aria-pressed', false); return b; }))]), ...(hits.length ? [] : [el('p', { textContent: 'No part by that name yet.' })]));
+}
+function closeMenu() { $('menu').hidden = true; $('files').setAttribute('aria-expanded', false); }
+$('files').onclick = () => {
+  if (!$('menu').hidden) return closeMenu(); const item = (t, s, f) => el('button', { onclick: () => { closeMenu(); f(); } }, el('span', { textContent: t }), s ? el('small', { textContent: s }) : null), saved = Keep.list();
+  const ex = (mine) => EXAMPLES.filter((e) => !!e.mine === mine).map((e) => item(e.name, e.about, () => load(e.build())));
+  $('menu').replaceChildren(item('New bench', 'An empty breadboard', () => load(M.newBench())), item('Open a file', 'A bench you saved to this device', () => $('file').click()), item('Save to a file', '', () => download(`${safeName(app.doc.name)}.json`, new Blob([JSON.stringify(app.doc)], { type: 'application/json' }))), item('Save a picture', 'What you see now, as a PNG', shot),
+    ...(small.matches ? [item('Share link', '', share)] : []), ...(saved.length ? [el('h2', { textContent: 'Saved' }), ...saved.map((s) => el('div', { className: 'pair' }, item(s.name, new Date(s.when).toLocaleDateString(), () => open(s.doc)), el('button', { textContent: 'Delete', ariaLabel: `Delete ${s.name}`, onclick: () => { Keep.forget(s.name); closeMenu(); toast(`Deleted ${s.name}.`); } })))] : []), el('h2', { textContent: 'Your labs' }), ...ex(true), el('h2', { textContent: 'Examples' }), ...ex(false));
+  $('menu').hidden = false; $('files').setAttribute('aria-expanded', true);
+};
+function open(raw) { try { load(M.readBench(raw, PARTS)); } catch (e) { toast(e.message.startsWith('This file') ? e.message : 'This file can’t be opened: it isn’t a Circuit Lab bench.'); } }
+$('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; let raw = null; try { raw = JSON.parse(await f.text()); } catch { /* open() explains */ } open(raw); };
+$('save').onclick = () => toast(Keep.save(app.doc) ? `Saved ${app.doc.name} in this browser.` : 'This browser won’t store it. Use Open, then Save to a file.');
+async function share() { try { const url = `${location.origin}${location.pathname}#b=${await Keep.pack(app.doc)}`; if (small.matches && navigator.share) await navigator.share({ title: app.doc.name, url }); else { await navigator.clipboard.writeText(url); toast('Link copied. The whole bench is inside it.'); } } catch (e) { if (e.name !== 'AbortError') toast('Couldn’t copy a link here. Use Open, then Save to a file.'); } }
+$('share').onclick = share;
+function shot() { stage.rings([]); stage.dirty = true; stage.render(0); view.toBlob((b) => b && download(`${safeName(app.doc.name)}.png`, b)); }
+
+addEventListener('keydown', (e) => {
+  if (e.target.matches('input, select, textarea')) return; const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+  if (ctrl && k === 'z') { e.preventDefault(); return e.shiftKey ? step(future, past) : step(past, future); } if (ctrl && k === 'y') { e.preventDefault(); return step(future, past); } if (ctrl && k === 's') { e.preventDefault(); return $('save').click(); } if (ctrl && k === 'd') { e.preventDefault(); const q = M.find(app.doc, picked); return q && q.type !== 'board' && app.duplicate(picked); } if (ctrl || e.altKey) return;
+  if (k === 'escape') { closeMenu(); endDrag(true); down = null; if (tool) cancel(); else pick(null); } else if ((k === 'delete' || k === 'backspace') && picked) app.remove(picked); else if (k === 'r') { if (tool?.kind === 'place') { tool.rot = (tool.rot + 1) & 3; tool.key = ''; if (tool.at) aimPart(...tool.at); } else if (picked && M.find(app.doc, picked)) app.turn(picked); } else if (k === 'w') wireTool(); else if (k === 'c') $('current').click(); else if (k === 'x') $('xray').click(); else if (k === 'l') $('dark').click(); else if (k === 'h') $('home').click(); else if (k === ' ' && !e.target.matches('button, a')) { e.preventDefault(); $('play').click(); }
+});
+
+// ---- the loop ----
+let was = 0, slow = 0, frames = 0;
+function resize() { stage.size(innerWidth, innerHeight); } addEventListener('resize', resize);
+function frame(now) { // steps time on by hand in tests: lab.frame(ms)
+  const dt = Math.min(0.1, (now - was) / 1000 || 0.016); was = now; runner.tick(dt, small.matches ? 7 : 9); trouble(); stage.live(runner, dt); const drew = stage.render(dt); panel.tick(now / 1000);
+  if (drew && !app.still) { frames++; slow = slow * 0.95 + dt * 0.05; if (frames > 60 && slow > 0.03) { frames = 0; if (stage.fine) stage.fine = false; else if (stage.ratio > 1) stage.ratio = 1; resize(); } } // drop the glow, then the sharpness, if this device can't keep up
+}
+app.where = (d, q) => M.where(d, q, PARTS); app.V = V3; app.frame = frame; app.commit = commit; app.load = load; app.pick = pick; app.examples = EXAMPLES;
+const loop = (t) => { if (!app.still) frame(t); requestAnimationFrame(loop); };
+async function start() {
+  resize(); const link = location.hash.startsWith('#b='); let doc = null;
+  if (link) { try { doc = M.readBench(await Keep.unpack(location.hash.slice(3)), PARTS); history.replaceState(null, '', location.pathname); } catch { toast('That link is damaged, so its bench couldn’t be opened.'); } }
+  if (!doc) { const l = Keep.last(); if (l) { try { doc = M.readBench(l, PARTS); } catch { /* start fresh */ } } } try { await document.fonts.load('600 20px "Barlow Semi Condensed"'); } catch { /* the fallback font is fine */ }
+  load(doc || EXAMPLES[0].build()); const pics = stage.portraits(LIST); tray(pics); $('find').oninput = () => tray(pics); resize(); near = false; fit(true); app.ready = true; requestAnimationFrame(loop);
+}
+start();
+if ('serviceWorker' in navigator) {
+  let had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; });
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    const offer = (w) => { if (w && navigator.serviceWorker.controller) note('An update is ready.', false, ['Use it now', () => w.postMessage('go')]); };
+    offer(reg.waiting); reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'installed') offer(w); }); });
+  }).catch(() => {});
+}

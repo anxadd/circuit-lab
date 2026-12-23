@@ -84,9 +84,9 @@ function singular(c, k, extra) {
   return new SolveError('singular', `This circuit has no single answer: the equations around ${listNames(ids)} either contradict each other or leave a value undecided.${extra ? ' ' + extra : ''}`, ids);
 }
 
-function newton(s) {
+function newton(s, tries = MAX_ITER) {
   const c = s.c;
-  for (let it = 0; it < (c.nonlinear ? MAX_ITER : 1); it++) {
+  for (let it = 0; it < (c.nonlinear ? tries : 1); it++) {
     build(s);
     // A linear circuit's matrix only changes when the step size does.
     let lu = !c.nonlinear && s.luAlpha === s.alpha && s.luMode === s.mode ? s.lu : null;
@@ -129,10 +129,11 @@ function rampUp(s) {
   return ok;
 }
 
-// Solves at the stamper's present settings and leaves the answer in s.x.
-export function solvePoint(s) {
+// Solves at the stamper's present settings and leaves the answer in s.x. With
+// `quick` it gives up early, for a caller that would rather take a shorter step.
+export function solvePoint(s, quick = false) {
   const from = s.x;
-  if (!newton(s) && !leakAway(s) && !(s.mode === 'dc' && rampUp(s))) {
+  if (quick ? !newton(s, 25) : !newton(s) && !leakAway(s) && !(s.mode === 'dc' && rampUp(s))) {
     s.x = from;
     const ids = s.c.parts.filter(isNonlinear).map((p) => p.id);
     throw new SolveError('no-convergence', `The solver kept circling and never settled on an answer, so there is no result to show. The nonlinear parts are ${listNames(ids)}.`, ids);
