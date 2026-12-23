@@ -2,7 +2,7 @@ import { cyl, box, mesh, plastic, metal, T } from '../kit.js';
 import { format } from '../../parts/units.js';
 
 export default {
-  type: 'motor', name: 'DC motor', prefix: 'MOT', group: 'Outputs', about: 'Spins; more voltage, more speed',
+  type: 'motor', foot: [17, 9], name: 'DC motor', prefix: 'MOT', group: 'Outputs', about: 'Spins; more voltage, more speed',
   params: [{ key: 'load', label: 'Load on the shaft', unit: 'N·m', default: 0.0004, min: 0, max: 0.05, quick: [0, 0.0004, 0.002, 0.006] }], label: () => '',
   pins: () => [{ x: -6.4, z: -1.6, name: '+' }, { x: -6.4, z: 1.6, name: '−' }], post: (k) => [-6.7, 4.6, k ? 1.6 : -1.6],
   circuit: (q, n) => [{ id: q.id, type: 'dc-motor', params: { load: q.params.load, k: 0.008, r: 6, l: 0.0015, j: 5e-7, b: 1e-7 }, nodes: [n(0), n(1)] }, { id: `${q.id}.p`, type: 'resistor', params: { r: 5000 }, nodes: [n(0), n(1)] }],

@@ -3,7 +3,7 @@
 import { box, cyl, knob, cabinet, legend, screen, digits, plastic, metal, FONT, T } from '../kit.js';
 
 export default {
-  type: 'supply', name: 'Bench power supply', prefix: 'PS', group: 'Power', about: '0 to 30 V with a current limit',
+  type: 'supply', foot: [27, 20], name: 'Bench power supply', prefix: 'PS', group: 'Power', about: '0 to 30 V with a current limit',
   params: [{ key: 'on', label: 'Output', choices: [['1', 'On'], ['0', 'Off']], default: '1' }, { key: 'v', label: 'Voltage', unit: 'V', default: 5, min: 0, max: 30, slide: true, step: 0.1 }, { key: 'limit', label: 'Current limit', unit: 'A', default: 0.5, min: 0.005, max: 3, slide: true, step: 0.005 }],
   label: (p) => `${p.v} V`,
   pins: () => [{ x: -9, z: 11, name: '+' }, { x: -4, z: 11, name: '−' }], post: (k) => [k ? -4 : -9, 4.2, 11.6],

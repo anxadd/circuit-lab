@@ -2,7 +2,7 @@
 // The version and file list are written by `node tools/stamp.js`. Run that
 // after any change, or phones will keep the old copy.
 // stamp:start
-const VERSION = '2c108bbb852c';
+const VERSION = '1a56b185941b';
 const FILES = [
  "./",
  "tests/",
@@ -67,7 +67,10 @@ const FILES = [
  "bench/examples.js",
  "bench/keep.js",
  "bench/kit.js",
+ "bench/labs.js",
+ "bench/mistakes.js",
  "bench/model.js",
+ "bench/nets.js",
  "bench/panel.js",
  "bench/parts/battery-9v.js",
  "bench/parts/buzzer.js",
@@ -117,6 +120,7 @@ const FILES = [
  "bench/parts/zener.js",
  "bench/runner.js",
  "bench/schematic.js",
+ "bench/side.js",
  "bench/stage.js",
  "blueprint.html",
  "editor/document.js",
@@ -222,6 +226,7 @@ const FILES = [
  "tests/flow.test.js",
  "tests/index.html",
  "tests/kit.js",
+ "tests/labs.test.js",
  "tests/report.test.js",
  "tests/schematic.test.js",
  "tests/spice-cases.js",

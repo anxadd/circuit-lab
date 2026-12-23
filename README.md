@@ -4,6 +4,8 @@ A circuit simulator that runs in the browser, on a laptop or a phone, with or wi
 
 **The bench** (`index.html`) is a 3D breadboard with a power supply, multimeter, oscilloscope and signal generator. It runs live while you wire. Holes are joined underneath as on a real board, and parts burn out when they carry too much.
 
+Guided labs (`bench/labs.js`) check your wiring step by step, take the readings and fill in the report. They check connections, not positions, so any layout works. Find my mistake (`bench/mistakes.js`) looks over any bench for loose legs, shorts, backwards parts and misused meters.
+
 **The blueprint** (`blueprint.html`) is a drawing editor for schematics, graphs and lab reports. It has two kinds of sheet:
 
 - **Circuits**: passive parts, transformers, sources, meters, diodes, Zeners, LEDs, transistors, MOSFETs, op-amps, a DC motor and sensors. Modes are DC, Time, Phasor, Sweep (frequency) and Vary (any setting, for curves).

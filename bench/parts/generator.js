@@ -4,7 +4,7 @@ import { waveAt } from '../../parts/waveforms.js';
 
 const wave = (p) => ({ wave: p.wave, amp: p.amp, freq: p.freq, phase: 0, offset: p.offset, duty: p.duty, low: 0, high: 0, delay: 0, width: 1 });
 export default {
-  type: 'generator', name: 'Signal generator', prefix: 'FG', group: 'Instruments', about: 'Sine, square and triangle',
+  type: 'generator', foot: [27, 17], name: 'Signal generator', prefix: 'FG', group: 'Instruments', about: 'Sine, square and triangle',
   params: [{ key: 'on', label: 'Output', choices: [['1', 'On'], ['0', 'Off']], default: '1' }, { key: 'wave', label: 'Shape', choices: [['sine', 'Sine'], ['square', 'Square'], ['triangle', 'Triangle']], default: 'sine' }, { key: 'freq', label: 'Frequency', unit: 'Hz', default: 2, positive: true, min: 0.01, max: 1e6, quick: [1, 50, 1000, 10000] }, { key: 'amp', label: 'Amplitude (peak)', unit: 'V', default: 5, min: 0, max: 15, slide: true, step: 0.1 }, { key: 'offset', label: 'DC offset', unit: 'V', default: 0, min: -10, max: 10, slide: true, step: 0.1 }, { key: 'duty', label: 'Square: high for', unit: '%', default: 50, min: 1, max: 99, slide: true }],
   label: (p) => `${format(p.freq, 'Hz')} ${p.wave}`,
   leads: [{ x: -2, z: 22, name: 'output', colour: '#D4362B' }, { x: 2, z: 22, name: 'ground', colour: '#1A1C20' }], jack: (k) => [8.6 + (k ? 0.6 : -0.6), 3.4, 9.6],

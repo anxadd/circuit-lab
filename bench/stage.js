@@ -127,6 +127,11 @@ export class Stage {
   draft(doc, a, b, colour) { this.clearGhost(); const n = this.wire(M.where(doc, a, this.parts), M.where(doc, b, this.parts), this.way(doc, a), this.way(doc, b), colour, M.isHole(a), M.isHole(b)); this.draftG = n.g; this.over.add(n.g); this.dirty = true; }
   rings(points) { const m = new T.Matrix4(); this.ring.count = Math.min(64, points.length); points.slice(0, 64).forEach((p, k) => this.ring.setMatrixAt(k, m.makeTranslation(p[0], p[1] + 0.05, p[2]))); this.ring.instanceMatrix.needsUpdate = true; this.dirty = true; }
 
+  // Name tags that float over parts
+  tags(ids) { const box = (this.tagBox ||= document.body.appendChild(Object.assign(document.createElement('div'), { id: 'tags' }))); if (String(ids) === this.tagKey) return; this.tagKey = String(ids); box.replaceChildren(...ids.map((id) => Object.assign(document.createElement('span'), { textContent: id }))); this.tagIds = ids; this.dirty = true; }
+  moveTags() { (this.tagIds || []).forEach((id, k) => { const v = this.views.get(id), n = this.tagBox.children[k]; if (!v) { n.hidden = true; return; } const b = new T.Box3().setFromObject(v.g), c = b.getCenter(new T.Vector3()); c.y = b.max.y + 0.6; const [x, y, z] = this.toScreen(c); n.hidden = z > 1; n.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`; }); }
+  focus(id) { const v = this.views.get(id); if (!v) return; const b = new T.Box3().setFromObject(v.g), c = b.getCenter(new T.Vector3()), way = this.cam.position.clone().sub(this.orbit.target).normalize(), D = Math.max(34, b.getSize(new T.Vector3()).length() * 2.4); this.fly = { from: this.cam.position.clone(), to: c.clone().addScaledVector(way, D), a: this.orbit.target.clone(), b: c, t: 0 }; this.dirty = true; }
+
   // ---- pointer ----
   aim(px, py) { const b = this.canvas.getBoundingClientRect(); this.ray.setFromCamera(new T.Vector2(((px - b.left) / b.width) * 2 - 1, 1 - ((py - b.top) / b.height) * 2), this.cam); }
   ground(px, py, y = 0) { this.aim(px, py); const o = this.ray.ray.origin, d = this.ray.ray.direction, t = (y - o.y) / d.y; return t > 0 && t < 700 ? [o.x + d.x * t, o.z + d.z * t] : null; }
@@ -145,6 +150,7 @@ export class Stage {
   }
   toScreen(v) { const b = this.canvas.getBoundingClientRect(), p = v.clone().project(this.cam); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height, p.z]; }
   // Nearest place a wire can go: a free-standing terminal, or a hole
+  post(px, py, touch) { let best = null, d = touch ? 20 : 13; for (const q of this.doc?.items || []) if (this.parts[q.type].post) this.parts[q.type].pins(q.params).forEach((_, k) => { const s = this.toScreen(V(M.where(this.doc, `${q.id}:${k}`, this.parts))), e = Math.hypot(s[0] - px, s[1] - py); if (s[2] < 1 && e < d) { d = e; best = `${q.id}:${k}`; } }); return best; }
   socket(px, py, touch) {
     let best = null, d = touch ? 30 : 16; const near = (p, id) => { const s = this.toScreen(V(M.where(this.doc, p, this.parts))); if (s[2] > 1) return; const e = Math.hypot(s[0] - px, s[1] - py); if (e < d) { d = e; best = p; } };
     for (const q of this.doc.items) if (this.parts[q.type].post) this.parts[q.type].pins(q.params).forEach((_, k) => near(`${q.id}:${k}`)); if (best) return best;
@@ -186,7 +192,7 @@ export class Stage {
     for (const h of this.handles) if (h.visible) h.scale.setScalar(Math.max(0.35, Math.min(2.2, this.cam.position.distanceTo(h.position) / 75)));
     const far = this.cam.position.distanceTo(this.orbit.target); this.scene.fog.near = far + 55; this.scene.fog.far = far + 250;
     this.orbit.update(); this.fx = this.fx.filter((f) => { f.t += dt; this.dirty = true; if (f.t >= f.life) { f.o.removeFromParent(); f.o.material.dispose(); return false; } f.step(f.o, Math.max(0, f.t / f.life)); return true; });
-    if (!this.dirty) return false; this.dirty = false; for (const v of this.views.values()) if (v.g.userData.busy) { this.r.shadowMap.needsUpdate = true; break; }
+    if (!this.dirty) return false; this.dirty = false; if (this.tagIds?.length) this.moveTags(); for (const v of this.views.values()) if (v.g.userData.busy) { this.r.shadowMap.needsUpdate = true; break; }
     if (this.fine) this.composer.render(dt); else this.r.render(this.scene, this.cam); return true;
   }
   // Small pictures of every part, taken with the real models

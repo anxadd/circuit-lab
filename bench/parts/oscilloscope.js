@@ -21,7 +21,7 @@ export function drawScope(c, w, h, q, st, detail) {
   c.fillStyle = '#C9F5DF'; c.textAlign = 'left'; c.fillText(`${format(p.tdiv, 's')}/sq`, 10, h / 13); c.textAlign = 'right'; c.fillText(st.gone ? '' : locked ? 'Triggered' : 'Auto', w - 10, h / 13);
 }
 export default {
-  type: 'scope', name: 'Oscilloscope', prefix: 'OS', group: 'Instruments', about: 'Watch voltages move',
+  type: 'scope', foot: [39, 14], name: 'Oscilloscope', prefix: 'OS', group: 'Instruments', about: 'Watch voltages move',
   params: [{ key: 'tdiv', label: 'Time', choices: steps([1e-6, 1e-5, 1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 5e-3, 1e-2, 2e-2, 5e-2, 0.1, 0.2, 0.5], 's'), default: 0.1 }, { key: 'v1', label: 'Channel 1', choices: steps([0.01, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10], 'V'), default: 2 }, { key: 'v2', label: 'Channel 2', choices: steps([0.01, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10], 'V'), default: 2 }, { key: 'level', label: 'Trigger at', unit: 'V', default: 0, min: -30, max: 30, slide: true, step: 0.1 }],
   label: () => '', big: true,
   leads: [{ x: -4, z: 24, name: 'channel 1', colour: '#FFD23F' }, { x: 0, z: 24, name: 'channel 2', colour: '#35C4D6' }, { x: 4, z: 24, name: 'ground clip', colour: '#1A1C20' }], jack: (k) => [[5.8, 10.2, 14.6][k], 3.6, 8.2],

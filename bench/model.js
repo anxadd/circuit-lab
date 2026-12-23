@@ -5,7 +5,7 @@
 //   "BB1/12c"   a breadboard hole
 //   "R1:0"      leg or terminal 0 of an item
 //   [x, z]      loose on the table, connected to nothing
-import { holes, onBoard, nearestHole, toWorld, toLocal, spin, TOP } from './board.js';
+import { holes, footprint, onBoard, nearestHole, toWorld, toLocal, spin, TOP } from './board.js';
 import { factorReal, substitute } from '../engine/matrix.js';
 
 export const VERSION = 1;
@@ -81,7 +81,7 @@ export function legsFrom(d, at, span, rot) {
 export function addItem(d, parts, type, x, z, rot = 0, params = {}) {
   const def = parts[type], id = nextId(d, def.prefix), full = { ...Object.fromEntries((def.params || []).map((s) => [s.key, s.default])), ...params }, n = copy(d);
   const item = { id, type, params: full, rot };
-  if (type === 'board') { n.items.push({ id, type, size: params.size || 'half', x, z, rot }); return { doc: n, id }; }
+  if (type === 'board') { const b = { id, type, size: params.size || 'half', x, z, rot }, hit = bump(d, parts, b); if (hit) return { error: `${hit.id} is in the way there.` }; n.items.push(b); return { doc: n, id }; }
   if (def.bendy) {
     const at = snap(d, x, z), t = legsFrom(d, at, def.span, rot);
     if (!t) return { error: 'No room for the other leg there. Turn the part or move along.' };
@@ -113,7 +113,11 @@ function settle(d, parts, item) {
   const tries = []; for (let dx = -2; dx <= 2; dx++) for (let dz = -6; dz <= 6; dz++) tries.push([dx, dz]); tries.sort((a, b) => Math.hypot(a[0] * 1.5, a[1]) - Math.hypot(b[0] * 1.5, b[1]));
   for (const [dx, dz] of tries) { const q = { ...item, x: item.x + dx, z: item.z + dz }; if (fits(q)) { item.x = q.x; item.z = q.z; return; } }
 }
+// Solid things on the table can't sit inside each other
+const size = (q, parts) => { const f = q.type === 'board' ? footprint(q.size) : parts[q.type].foot; return f && ((q.rot || 0) & 1 ? [f[1], f[0]] : f); };
+function bump(d, parts, item) { const a = size(item, parts); return a && d.items.find((q) => { const b = q.id !== item.id && size(q, parts); return b && Math.abs(q.x - item.x) < (a[0] + b[0]) / 2 - 0.4 && Math.abs(q.z - item.z) < (a[1] + b[1]) / 2 - 0.4; }); }
 function blocked(d, parts, item) {
+  const hit0 = bump(d, parts, item); if (hit0) return `${hit0.id} is in the way there.`;
   if (!parts[item.type].plugs) return null;
   const l = legs(d, item, parts), t = taken(d, parts, item.id), hit = l.find((p) => t.has(p)), over = boardAt(d, item.x, item.z);
   if (hit) return `${t.get(hit)} is already in hole ${hit.split('/')[1]}.`;
@@ -123,7 +127,7 @@ function blocked(d, parts, item) {
 export function moveItem(d, parts, id, x, z, rot) {
   const n = copy(d), item = find(n, id), def = parts[item.type], turn = rot ?? item.rot ?? 0;
   if (item.type === 'board') {
-    const old = { ...item }; Object.assign(item, { x, z, rot: turn });
+    const old = { ...item }; Object.assign(item, { x, z, rot: turn }); const hit = bump(d, parts, item); if (hit) return { error: `${hit.id} is in the way there.` };
     // Everything plugged in rides along, because holes are named, not placed.
     for (const q of n.items) if (parts[q.type]?.plugs && onBoard(old, q.x, q.z)) { const [lx, lz] = toLocal(old, q.x, q.z); [q.x, q.z] = toWorld(item, lx, lz); q.rot = ((q.rot || 0) + turn - (old.rot || 0) + 4) & 3; }
     return { doc: n };
@@ -249,6 +253,7 @@ export function readBench(raw, parts) {
   if (raw.version > VERSION) bad('it was made by a newer version. Reload the app to update it.');
   const num = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 5000, seen = new Set(), id = (s) => { if (typeof s !== 'string' || !/^[A-Za-z0-9_]{1,12}$/.test(s) || seen.has(s)) bad('names are missing or repeated.'); seen.add(s); return s; };
   const d = { version: VERSION, kind: 'bench', name: String(raw.name || 'My bench').slice(0, 60), items: [], wires: [], report: raw.report && typeof raw.report === 'object' ? raw.report : null };
+  if (typeof raw.lab === 'string' && /^[a-z]{1,12}$/.test(raw.lab)) d.lab = raw.lab;
   const point = (p) => (Array.isArray(p) ? (p.length === 2 && num(p[0]) && num(p[1]) ? [p[0], p[1]] : bad('something has no proper position.')) : typeof p === 'string' && p.length < 40 ? p : bad('a connection is damaged.'));
   for (const q of raw.items) {
     const def = Object.hasOwn(parts, q?.type) ? parts[q.type] : bad(`it uses a part this version doesn't have (${String(q?.type).slice(0, 30)}).`);

@@ -18,22 +18,22 @@ export function switching({ type, count, home, sense, react, elements, delay }) 
 // outputs pull to either rail through 50 ohms (30 for the 4511's drivers).
 //   logic(inputs, was, state) -> outputs, where was = inputs before the change
 export function logicChip({ type, pins, vcc, gnd, inputs, outputs, logic, ohms = 50 }) {
-  return switching({
+  return Object.assign(switching({
     type, count: pins, home: gnd, delay: 1e-8,
     sense(v, p, L) { const top = v[vcc] - v[gnd], on = top > (L.bits?.[0] ? 1.7 : 2); return [on, top < -0.6, ...inputs.map((k, j) => on && v[k] - v[gnd] > top * (L.bits?.[j + 2] ? 0.45 : 0.55))]; },
     react(bits, was, L) { if (!bits[0]) { delete L.q; return outputs.map(() => null); } return logic(bits.slice(2), was?.[0] ? was.slice(2) : null, L); },
     elements: (L) => [[vcc, gnd, L.bits?.[1] ? 0.4 : 4e-6], ...outputs.flatMap((k, j) => (L.out[j] == null ? [] : [[k, L.out[j] ? vcc : gnd, 1 / ohms]]))],
-  });
+  }), { inputs, outputs });
 }
 
 // NE555, pins 1 to 8 in order. Two comparators on a 5k-5k-5k divider set and
 // reset a flip-flop that drives the output and the discharge transistor.
-export const timer555 = switching({
+export const timer555 = Object.assign(switching({
   type: 'chip-555', count: 8, home: 0, delay: 1e-7,
   sense: (v) => { const g = v[0], top = v[7] - g; return [top > 3, top < -0.6, v[1] - g < (v[4] - g) / 2, v[5] - g > v[4] - g, v[3] - g < 0.7]; },
   react(b, was, L) { if (!b[0]) { L.q = false; return [null]; } if (b[4]) L.q = false; else if (b[2]) L.q = true; else if (b[3]) L.q = false; return [!!L.q]; },
   elements: (L) => [[7, 4, 1 / 5000], [4, 0, 1 / 10000], [7, 0, L.bits?.[1] ? 0.4 : 2e-4], ...(L.out[0] == null ? [] : L.out[0] ? [[7, 2, 0.1, 1.4]] : [[2, 0, 0.1], [6, 0, 1 / 15]])],
-});
+}), { inputs: [1, 3, 5], outputs: [2] });
 
 // Relay: coil a, coil b, common, normally open, normally closed.
 export const relay = switching({

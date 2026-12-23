@@ -1,7 +1,7 @@
 import { box, cyl, decal, plastic, metal, FONT, T } from '../kit.js';
 
 export default {
-  type: 'battery', name: '9 V battery', prefix: 'B', group: 'Power', about: 'Clip wires to its two terminals',
+  type: 'battery', foot: [10.6, 7], name: '9 V battery', prefix: 'B', group: 'Power', about: 'Clip wires to its two terminals',
   params: [{ key: 'v', label: 'Voltage', choices: [[9, '9 V, fresh'], [7.2, '7.2 V, tired'], [5, '5 V pack'], [3, '3 V, two AA cells']], default: 9 }], label: (p) => `${p.v} V`,
   pins: () => [{ x: -2.4, z: 0, name: '+' }, { x: 2.4, z: 0, name: '−' }], post: (k) => [k ? 2.4 : -2.4, 18.9, 0],
   circuit: (q, n) => [{ id: q.id, type: 'voltage-dc', params: { v: q.params.v }, nodes: [n(0), `${q.id}.in`], zero: null }, { id: `${q.id}.r`, type: 'resistor', params: { r: 1.5 }, nodes: [`${q.id}.in`, n(1)], zero: 1 }],

@@ -637,11 +637,12 @@ addEventListener('orientationchange', () => setTimeout(() => app.fit(), 250));
 let first = null;
 try { const last = store.lastDoc(); if (last) first = readDoc(last, LIBRARY); } catch { app.toast("Your last drawing couldn't be read, so this is an example."); }
 // A drawing made from the 3D bench. Whatever was open here is saved first.
-let fromBench = null;
-try { const raw = localStorage.getItem('circuit-lab.from-bench'); if (raw) { localStorage.removeItem('circuit-lab.from-bench'); const got = JSON.parse(raw); fromBench = readDoc(got.doc, LIBRARY); fromBench.notes = got.notes; if (first?.parts.length) { let name = first.name; if (store.hasSaved(name)) name = `${name} (before bench)`; store.save({ ...first, name }); } } } catch { app.toast("The drawing from the bench couldn't be read."); }
+let fromBench = null, benchReport = false;
+try { const raw = localStorage.getItem('circuit-lab.from-bench'); if (raw) { localStorage.removeItem('circuit-lab.from-bench'); const got = JSON.parse(raw); fromBench = readDoc(got.doc, LIBRARY); fromBench.notes = got.notes; benchReport = got.report; if (first?.parts.length) { let name = first.name; if (store.hasSaved(name)) name = `${name} (before bench)`; store.save({ ...first, name }); } } } catch { app.toast("The drawing from the bench couldn't be read."); }
 app.palette();
 const notes = fromBench?.notes || []; if (fromBench) delete fromBench.notes;
 app.load(fromBench || first || EXAMPLES[0].build());
+if (fromBench?.report && benchReport) setTimeout(() => openReport(app), 300);
 if (fromBench) app.toast(notes.length ? `Drawn from your bench. Left out: ${notes.slice(0, 5).join(', ')}.` : 'Drawn from your bench.');
 
 if ('serviceWorker' in navigator) {

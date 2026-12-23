@@ -9,6 +9,7 @@ import { EXAMPLES } from './examples.js';
 import { format } from '../parts/units.js';
 import { download, safeName, toCSV } from '../output/files.js';
 import { toSchematic } from './schematic.js';
+import { Side, labMenu } from './side.js';
 import * as Keep from './keep.js';
 import * as M from './model.js';
 import { Vector3 as V3 } from '../vendor/three.js';
@@ -21,7 +22,7 @@ document.fonts?.load('600 20px "Barlow Semi Condensed"').catch(() => {});
 const past = [], future = [];
 let picked = null, tool = null, colour = COLOURS[0][0], drag = null, soft = null, noteFor = '';
 const app = (window.lab = {
-  doc: M.newBench(), parts: PARTS, stage,
+  doc: M.newBench(), parts: PARTS, library: BENCH_LIBRARY, stage,
   setParam(id, change, isSoft) { if (isSoft && !soft) soft = app.doc; const n = M.setParam(app.doc, id, change); isSoft ? preview(n) : commit(n); },
   settle() { if (!soft) return; const from = soft, to = app.doc; soft = null; app.doc = from; commit(to); },
   repair(id) { const n = structuredClone(app.doc); delete M.find(n, id).broken; delete app.runner.kept[id]; app.runner.state[id] = {}; commit(n); note(); },
@@ -36,17 +37,18 @@ const runner = (app.runner = new Runner(PARTS, BENCH_LIBRARY, { onBreak(q, why, 
   const n = structuredClone(app.doc); M.find(n, q.id).broken = true; stage.boom(q.id, kind); commit(n); sound(kind);
   const what = kind === 'fuse' ? `${q.id} blew its fuse: ${why}.` : `${q.id} burnt out: ${why}.`; note(what, true, [kind === 'fuse' ? 'Replace fuse' : 'Replace it', () => app.repair(q.id)]);
 } }));
-const panel = new Panel($('panel'), app);
+const panel = new Panel($('panel'), app), side = (app.side = new Side($('side'), app));
+app.closeCheck = () => { if (side.checking) $('check').click(); };
 
 // ---- changes ----
-function preview(doc) { app.doc = doc; runner.update(doc); stage.set(doc, picked); panel.show(picked); trouble(); }
+function preview(doc) { app.doc = doc; runner.update(doc); stage.set(doc, picked); panel.show(picked); trouble(); if (!drag) side.update(); }
 function commit(doc, { fresh = false } = {}) {
   if (!fresh) { past.push(app.doc); if (past.length > 200) past.shift(); future.length = 0; }
   if (picked && !M.find(doc, picked) && !doc.wires.some((w) => w.id === picked)) picked = null;
   preview(doc); Keep.autosave(doc); $('name').value = doc.name; $('undo').disabled = !past.length; $('redo').disabled = !future.length; document.title = `${doc.name} in Circuit Lab`;
 }
 function step(from, to) { if (!from.length || drag) return; cancel(); to.push(app.doc); const d = from.pop(); preview(d); Keep.autosave(d); $('name').value = d.name; if (picked && !M.find(d, picked) && !d.wires.some((w) => w.id === picked)) pick(null); $('undo').disabled = !past.length; $('redo').disabled = !future.length; }
-function load(doc) { cancel(); picked = null; past.length = future.length = 0; runner.kept = {}; runner.state = {}; runner.sim = null; runner.time = 0; note(); commit(doc, { fresh: true }); near = false; fit(true); }
+function load(doc) { if (side.checking) $('check').click(); cancel(); picked = null; past.length = future.length = 0; runner.kept = {}; runner.state = {}; runner.sim = null; runner.time = 0; note(); commit(doc, { fresh: true }); near = false; fit(true); }
 function trouble() { const e = runner.error, t = e ? e.message.replace(/^This circuit/, 'The circuit') : ''; if (t === noteFor) return; if (t) note(t, true); else if (noteFor) note(); noteFor = t; }
 function pick(id) { picked = id; stage.pick2(id); panel.show(id); }
 const spotOf = (q) => { if (!q.legs) return [q.x, q.z]; const w = M.where(app.doc, q.legs[0], PARTS); return [w[0], w[2]]; };
@@ -74,6 +76,7 @@ view.addEventListener('pointerdown', (e) => {
   touches.add(e.pointerId); closeMenu(); if (touches.size > 1) { endDrag(true); down = null; return; } if (e.button !== 0) return;
   view.focus({ preventScroll: true }); const touch = e.pointerType !== 'mouse'; down = { x: e.clientX, y: e.clientY, touch, id: e.pointerId, t: performance.now() };
   if (tool?.kind === 'place') { aimPart(e.clientX, e.clientY); return; } if (tool?.kind === 'wire') { const p = stage.socket(e.clientX, e.clientY, touch); if (p) { down.pull = p; stage.orbit.enabled = false; if (!tool.from) stage.rings([M.where(app.doc, p, PARTS)]); } return; }
+  const term = stage.post(e.clientX, e.clientY, touch); if (term) { stage.orbit.enabled = false; down.pull = term; down.hit = { id: term.split(':')[0] }; return; }
   const h = stage.under(e.clientX, e.clientY, touch); down.hit = h;
   if (h?.control) { const q = M.find(app.doc, h.id); if (h.control.press) { stage.orbit.enabled = false; runner.press(h.id, true); down.pressing = h.id; stage.dirty = true; return; } if (h.control.drag) { stage.orbit.enabled = false; down.knob = { id: h.id, ...h.control, from: q.params[h.control.drag] }; pick(h.id); return; } return; }
   if (h && (h.handle || h.end != null || (!h.board && (!touch || h.id === picked)) || (h.board && h.id === picked && !touch))) { stage.orbit.enabled = false; down.grab = h; return; }
@@ -85,9 +88,11 @@ view.addEventListener('pointermove', (e) => {
   const dx = e.clientX - down.x, dy = e.clientY - down.y; if (!down.moved && Math.hypot(dx, dy) < (touch ? 9 : 4)) return; down.moved = true;
   if (down.knob) { const k = down.knob, s = PARTS[M.find(app.doc, k.id).type].params.find((p) => p.key === k.drag), by = dx - dy; let v; if (k.list) { const n = s.choices.length, at = s.choices.findIndex(([c]) => c === k.from); v = s.choices[Math.max(0, Math.min(n - 1, at + Math.round(by / 26)))][0]; } else if (k.log) v = Number(Math.max(s.min, Math.min(s.max, k.from * 10 ** (by / 160))).toPrecision(2)); else { const st = s.step || 1; v = Number((Math.round(Math.max(s.min, Math.min(s.max, k.from + by * k.per)) / st) * st).toFixed(4)); } if (v !== M.find(app.doc, k.id).params[k.drag]) { app.setParam(k.id, { [k.drag]: v }, true); say(e.clientX, e.clientY, s.choices ? s.choices.find(([c]) => c === v)[1] : s.unit === '%' ? `${Math.round(v)}%` : format(v, s.unit)); } return; }
   if (down.grab) return dragTo(e.clientX, e.clientY, touch);
-  if (down.pull) { const p = stage.socket(e.clientX, e.clientY, touch), g = p || stage.spot(e.clientX, e.clientY); if (g && String(g) !== down.last && !M.same(g, down.pull)) { down.last = String(g); down.to = p; stage.draft(app.doc, down.pull, g, colour); stage.rings([down.pull, ...(p ? [p] : [])].map((q) => M.where(app.doc, q, PARTS))); } return; }
+  if (down.pull) { const p = stage.socket(e.clientX, e.clientY, touch), g = p || stage.spot(e.clientX, e.clientY); if (g && String(g) !== down.last && !M.same(g, down.pull)) { down.last = String(g); down.to = p; stage.draft(app.doc, down.pull, g, tint(down.pull, g)); stage.rings([down.pull, ...(p ? [p] : [])].map((q) => M.where(app.doc, q, PARTS))); } return; }
   if (tool?.kind === 'place' && !touch) aimPart(e.clientX, e.clientY);
 });
+// Red from +, black from −, unless a colour was picked with the wire tool
+const tint = (a, b) => { if (tool) return colour; for (const p of [a, b]) if (M.isPin(p)) { const [i, k] = p.split(':'), t = M.find(app.doc, i)?.type; if (t === 'supply' || t === 'battery' || t === 'motor') return k === '0' ? '#D23B2E' : '#23262D'; } return colour; };
 function dragTo(x, y, touch) {
   if (!drag) { drag = { from: app.doc, id: down.grab.id, end: down.grab.end, key: '' }; pick(drag.id); const q = M.find(app.doc, drag.id), g = stage.spot(down.x, down.y) || [0, 0], s = q ? spotOf(q) : [0, 0]; drag.off = [s[0] - g[0], s[1] - g[1]]; }
   const d = drag, w = d.from.wires.find((q) => q.id === d.id), lift = touch ? 34 : 0; let r;
@@ -102,7 +107,7 @@ function endDrag(abort) {
 }
 function up(e) {
   touches.delete(e.pointerId); if (!down || down.id !== e.pointerId) return; const d = down, dragging = !!drag; endDrag(e.type === 'pointercancel'); down = null; $('tip').hidden = true; if (e.type === 'pointercancel') return;
-  if (d.pull && d.moved) { if (d.to) { const r = M.addWire(app.doc, PARTS, d.pull, d.to, colour); if (r.error) toast(r.error); else commit(r.doc); } if (tool?.from) tool.from = null; return; }
+  if (d.pull && d.moved) { if (d.to) { const r = M.addWire(app.doc, PARTS, d.pull, d.to, tint(d.pull, d.to)); if (r.error) toast(r.error); else commit(r.doc); } if (tool?.from) tool.from = null; return; }
   if (d.moved) return;
   if (tool?.kind === 'place') { aimPart(e.clientX, e.clientY); return drop(); } if (tool?.kind === 'wire') return wireAt(stage.socket(e.clientX, e.clientY, d.touch));
   if (d.hit?.control?.tap) { const q = M.find(app.doc, d.hit.id); if (picked !== q.id) pick(q.id); return commit(M.setParam(app.doc, q.id, d.hit.control.tap(q.params))); }
@@ -114,7 +119,7 @@ view.addEventListener('dblclick', (e) => { const h = stage.under(e.clientX, e.cl
 
 let hovered = '';
 function hover(x, y) {
-  if (tool?.kind === 'place') return aimPart(x, y); const h = tool ? null : stage.under(x, y), p = !h || h.board ? stage.socket(x, y, false) : null;
+  if (tool?.kind === 'place') return aimPart(x, y); const h = tool || stage.post(x, y, false) ? null : stage.under(x, y), p = !h || h.board ? stage.socket(x, y, false) : null;
   if (tool?.kind === 'wire' && tool.from) { const g = p || stage.spot(x, y); if (g && !M.same(g, tool.from)) { stage.draft(app.doc, tool.from, g, colour); stage.rings([tool.from, ...(p ? [p] : [])].map((q) => M.where(app.doc, q, PARTS))); } return; }
   view.style.cursor = tool ? 'crosshair' : h?.control ? 'pointer' : h && (!h.board || h.handle) ? 'grab' : p ? 'crosshair' : '';
   if (p) { const v = runner.volts(p), strip = M.isHole(p) ? M.holeInfo(app.doc, p) : null; if (hovered !== p) { hovered = p; stage.rings(strip ? stage.stripHoles(strip) : [M.where(app.doc, p, PARTS)]); } const leg = strip && legAt(p); say(x, y, `${leg || (strip ? holeName(p) : pinName(p))}${v == null ? '' : `: ${format(Math.abs(v) < 1e-9 ? 0 : v, 'V', 3)}`}`); }
@@ -147,7 +152,7 @@ $('play').onclick = () => { runner.paused = !runner.paused; $('play').querySelec
 $('speed').onchange = () => { runner.speed = runner.pace = Number($('speed').value); };
 $('partsBtn').onclick = () => { const on = body.classList.toggle('parts'); $('partsBtn').setAttribute('aria-expanded', on); };
 $('name').onchange = () => { const n = structuredClone(app.doc); n.name = $('name').value.trim() || 'My bench'; commit(n); }; $('name').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') $('name').blur(); };
-const inset = () => (!innerWidth || !innerHeight ? {} : small.matches ? { top: 60 / innerHeight, bottom: 70 / innerHeight } : { left: 236 / innerWidth, top: 70 / innerHeight, bottom: 78 / innerHeight, right: 20 / innerWidth });
+const inset = () => (!innerWidth || !innerHeight ? {} : small.matches ? { top: 60 / innerHeight, bottom: body.classList.contains('side') ? 0.46 : 70 / innerHeight } : { left: (body.classList.contains('side') ? 352 : 236) / innerWidth, top: 70 / innerHeight, bottom: 78 / innerHeight, right: 20 / innerWidth });
 
 function tray() {
   const word = $('find').value.trim().toLowerCase(), hits = LIST.filter((p) => !word || `${p.name} ${p.about} ${p.group}`.toLowerCase().includes(word)), groups = [...new Set(hits.map((p) => p.group))];
@@ -158,22 +163,24 @@ $('files').onclick = () => {
   if (!$('menu').hidden) return closeMenu(); const item = (t, s, f) => el('button', { onclick: () => { closeMenu(); f(); } }, el('span', { textContent: t }), s ? el('small', { textContent: s }) : null), saved = Keep.list();
   const ex = (mine) => EXAMPLES.filter((e) => !!e.mine === mine).map((e) => item(e.name, e.about, () => load(e.build())));
   $('menu').replaceChildren(item('New bench', 'An empty breadboard', () => load(M.newBench())), item('Open a file', 'A bench you saved to this device', () => $('file').click()), item('Save to a file', '', () => download(`${safeName(app.doc.name)}.json`, new Blob([JSON.stringify(app.doc)], { type: 'application/json' }))), item('Save a picture', 'What you see now, as a PNG', shot),
-    ...(small.matches ? [item('Share link', '', share)] : []), ...(saved.length ? [el('h2', { textContent: 'Saved' }), ...saved.map((s) => el('div', { className: 'pair' }, item(s.name, new Date(s.when).toLocaleDateString(), () => open(s.doc)), el('button', { textContent: 'Delete', ariaLabel: `Delete ${s.name}`, onclick: () => { Keep.forget(s.name); closeMenu(); toast(`Deleted ${s.name}.`); } })))] : []), el('h2', { textContent: 'Your labs' }), ...ex(true), el('h2', { textContent: 'Examples' }), ...ex(false));
+    ...(small.matches ? [item('Share link', '', share)] : []), ...(saved.length ? [el('h2', { textContent: 'Saved' }), ...saved.map((s) => el('div', { className: 'pair' }, item(s.name, new Date(s.when).toLocaleDateString(), () => open(s.doc)), el('button', { textContent: 'Delete', ariaLabel: `Delete ${s.name}`, onclick: () => { Keep.forget(s.name); closeMenu(); toast(`Deleted ${s.name}.`); } })))] : []), el('h2', { textContent: 'Guided labs' }), ...labMenu(item, load), el('h2', { textContent: 'Your labs, already wired' }), ...ex(true), el('h2', { textContent: 'Examples' }), ...ex(false));
   $('menu').hidden = false; $('files').setAttribute('aria-expanded', true);
 };
 function open(raw) { try { load(M.readBench(raw, PARTS)); } catch (e) { toast(e.message.startsWith('This file') ? e.message : 'This file can’t be opened: it isn’t a Circuit Lab bench.'); } }
 $('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; let raw = null; try { raw = JSON.parse(await f.text()); } catch { /* open() explains */ } open(raw); };
 $('save').onclick = () => toast(Keep.save(app.doc) ? `Saved ${app.doc.name} in this browser.` : 'This browser won’t store it. Use Open, then Save to a file.');
 async function share() { try { const url = `${location.origin}${location.pathname}#b=${await Keep.pack(app.doc)}`; if (small.matches && navigator.share) await navigator.share({ title: app.doc.name, url }); else { await navigator.clipboard.writeText(url); toast('Link copied. The whole bench is inside it.'); } } catch (e) { if (e.name !== 'AbortError') toast('Couldn’t copy a link here. Use Open, then Save to a file.'); } }
-$('share').onclick = share; $('draw').onclick = () => {
-  try { const { doc, notes } = toSchematic(app.doc, PARTS, BENCH_LIBRARY, runner.results, (p) => runner.volts(p)); localStorage.setItem('circuit-lab.from-bench', JSON.stringify({ doc, notes })); location.href = 'blueprint.html'; } catch (e) { toast(e.name === 'QuotaExceededError' ? 'This browser’s storage is full, so the drawing couldn’t be passed on.' : e.message); }
+$('share').onclick = share; app.schematic = (report) => {
+  try { const { doc, notes } = toSchematic(report ? { ...app.doc, report } : app.doc, PARTS, BENCH_LIBRARY, runner.results, (p) => runner.volts(p)); localStorage.setItem('circuit-lab.from-bench', JSON.stringify({ doc, notes, report: !!report })); location.href = 'blueprint.html'; } catch (e) { toast(e.name === 'QuotaExceededError' ? 'This browser’s storage is full, so the drawing couldn’t be passed on.' : e.message); }
 };
+$('draw').onclick = () => app.schematic();
+app.preview = preview; $('check').onclick = () => { $('check').setAttribute('aria-pressed', side.toggleCheck()); if (small.matches) body.classList.remove('parts'); };
 function shot() { stage.rings([]); stage.dirty = true; stage.render(0); view.toBlob((b) => b && download(`${safeName(app.doc.name)}.png`, b)); }
 
 addEventListener('keydown', (e) => {
   if (e.target.matches('input, select, textarea')) return; const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
   if (ctrl && k === 'z') { e.preventDefault(); return e.shiftKey ? step(future, past) : step(past, future); } if (ctrl && k === 'y') { e.preventDefault(); return step(future, past); } if (ctrl && k === 's') { e.preventDefault(); return $('save').click(); } if (ctrl && k === 'd') { e.preventDefault(); const q = M.find(app.doc, picked); return q && q.type !== 'board' && app.duplicate(picked); } if (ctrl || e.altKey) return;
-  if (k === 'escape') { closeMenu(); endDrag(true); down = null; if (tool) cancel(); else pick(null); } else if ((k === 'delete' || k === 'backspace') && picked) app.remove(picked); else if (k === 'r') { if (tool?.kind === 'place') { tool.rot = (tool.rot + 1) & 3; tool.key = ''; if (tool.at) aimPart(...tool.at); } else if (picked && M.find(app.doc, picked)) app.turn(picked); } else if (k === 'w') wireTool(); else if (k === 'c') $('current').click(); else if (k === 'x') $('xray').click(); else if (k === 'l') $('dark').click(); else if (k === 'h') $('home').click(); else if (k === ' ' && !e.target.matches('button, a')) { e.preventDefault(); $('play').click(); }
+  if (k === 'escape') { closeMenu(); endDrag(true); down = null; if (tool) cancel(); else pick(null); } else if ((k === 'delete' || k === 'backspace') && picked) app.remove(picked); else if (k === 'r') { if (tool?.kind === 'place') { tool.rot = (tool.rot + 1) & 3; tool.key = ''; if (tool.at) aimPart(...tool.at); } else if (picked && M.find(app.doc, picked)) app.turn(picked); } else if (k === 'w') wireTool(); else if (k === 'c') $('current').click(); else if (k === 'x') $('xray').click(); else if (k === 'l') $('dark').click(); else if (k === 'h') $('home').click(); else if (k === 'f') $('check').click(); else if (k === ' ' && !e.target.matches('button, a')) { e.preventDefault(); $('play').click(); }
 });
 
 // ---- the loop ----

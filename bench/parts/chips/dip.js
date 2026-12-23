@@ -6,7 +6,7 @@ import { box, cyl, tube, tin, decal, plastic, FONT, T } from '../../kit.js';
 export function dip({ type, title, about, names, engine, circuit, stress, extra = {}, readings, limits, group = 'Chips', max = 7, vcc, gnd, params = [] }) {
   const n = names.length, half = n / 2, at = (k) => (k < half ? { x: k - (half - 1) / 2, z: 1.5 } : { x: (n - 1 - k) - (half - 1) / 2, z: -1.5 });
   return {
-    type, name: title, prefix: 'U', group, about, plugs: true, chip: true, params, label: () => title, engine,
+    type, name: title, prefix: 'U', group, about, plugs: true, chip: true, power: { vcc, gnd }, params, label: () => title, engine,
     pins: () => names.map((name, k) => ({ ...at(k), name: `pin ${k + 1}, ${name}` })),
     circuit: circuit || ((q, node, st) => (st.broken ? [] : [{ id: q.id, type: engine.type, params: {}, nodes: names.map((_, k) => node(k)), zero: gnd }])),
     build(q, feet, base) {

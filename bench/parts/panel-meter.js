@@ -2,7 +2,7 @@
 import { box, screen, digits, plastic, FONT, T } from '../kit.js';
 
 export default {
-  type: 'panel', name: 'Panel meter', prefix: 'M', group: 'Instruments', about: 'Small ammeter or voltmeter', meter: true,
+  type: 'panel', foot: [9.4, 5.2], name: 'Panel meter', prefix: 'M', group: 'Instruments', about: 'Small ammeter or voltmeter', meter: true,
   params: [{ key: 'kind', label: 'Measures', choices: [['ma', 'Milliamps, in series'], ['v', 'Volts, across']], default: 'ma' }], label: (p) => (p.kind === 'ma' ? 'mA' : 'V'),
   leads: [{ x: -2, z: 7, name: '+ lead', colour: '#D4362B' }, { x: 2, z: 7, name: '− lead', colour: '#1A1C20' }], jack: (k) => [k ? 1.6 : -1.6, 0.9, 2.9],
   circuit: (q, n) => [{ id: q.id, type: 'resistor', params: { r: q.params.kind === 'ma' ? 0.001 : 1e7 }, nodes: [n(0), n(1)] }],

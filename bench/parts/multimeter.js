@@ -12,7 +12,7 @@ export function reading(q, r, m) {
   const v = mode === 'va' ? m?.rms || 0 : m?.mean ?? x?.v ?? 0; return Math.abs(v) < 0.4 ? [(v * 1000).toFixed(1), 'mV'] : [v.toFixed(Math.abs(v) < 10 ? 3 : 2), 'V'];
 }
 export default {
-  type: 'multimeter', name: 'Multimeter', prefix: 'MM', group: 'Instruments', about: 'Drag its probes to any point', meter: true,
+  type: 'multimeter', foot: [17, 33], name: 'Multimeter', prefix: 'MM', group: 'Instruments', about: 'Drag its probes to any point', meter: true,
   params: [{ key: 'mode', label: 'Dial', choices: MODES, default: 'v' }], label: (p) => MODES.find(([k]) => k === p.mode)[1],
   leads: [{ x: -4, z: 34, name: 'red probe', colour: '#D4362B' }, { x: 4, z: 34, name: 'black probe', colour: '#1A1C20' }], jack: (k) => [k ? 3.6 : -3.6, 4.3, 14.8],
   circuit(q, n, st) {

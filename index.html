@@ -18,7 +18,10 @@
 <link rel="modulepreload" href="bench/examples.js">
 <link rel="modulepreload" href="bench/keep.js">
 <link rel="modulepreload" href="bench/kit.js">
+<link rel="modulepreload" href="bench/labs.js">
+<link rel="modulepreload" href="bench/mistakes.js">
 <link rel="modulepreload" href="bench/model.js">
+<link rel="modulepreload" href="bench/nets.js">
 <link rel="modulepreload" href="bench/panel.js">
 <link rel="modulepreload" href="bench/parts/battery-9v.js">
 <link rel="modulepreload" href="bench/parts/buzzer.js">
@@ -68,6 +71,7 @@
 <link rel="modulepreload" href="bench/parts/zener.js">
 <link rel="modulepreload" href="bench/runner.js">
 <link rel="modulepreload" href="bench/schematic.js">
+<link rel="modulepreload" href="bench/side.js">
 <link rel="modulepreload" href="bench/stage.js">
 <link rel="modulepreload" href="editor/document.js">
 <link rel="modulepreload" href="editor/geometry.js">
@@ -193,11 +197,14 @@
   <div id="tray"></div>
 </nav>
 
+<aside id="side" aria-label="Guide" hidden></aside>
+
 <div id="dock" role="toolbar" aria-label="Bench tools">
   <button id="partsBtn" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg><span>Parts</span></button>
   <button id="wire" aria-pressed="false" title="Wire (W)"><i id="swatch"></i><span>Wire</span></button>
   <button id="play" title="Pause or run (Space)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><span>Pause</span></button>
   <select id="speed" aria-label="Simulation speed"><option value="0.001">1000× slower</option><option value="0.01">100× slower</option><option value="0.1">10× slower</option><option value="1" selected>Real time</option><option value="10">10× faster</option></select>
+  <button id="check" aria-pressed="false" title="Find my mistake (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20M10.5 7.5v3.5M10.5 13.4v.1"/></svg><span>Find my mistake</span></button>
   <hr>
   <button id="current" aria-pressed="false" title="Show current (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h11M11 7l5 5-5 5M20 6v12"/></svg><span>Current</span></button>
   <button id="xray" aria-pressed="false" title="See the strips inside the board (X)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9v6M12 9v6M16 9v6"/></svg><span>X-ray</span></button>

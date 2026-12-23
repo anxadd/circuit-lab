@@ -44,7 +44,7 @@ test(G, 'Every hole takes one leg; a second goes to a free hole in the same stri
   ok(new Set(d.wires.map((w) => w.a)).size === 5 && d.wires.every((w) => M.strip(d, w.a) === M.strip(d, 'BB1/5a')), 'not spread over the strip'); ok(M.addWire(d, PARTS, 'BB1/5a', 'BB1/20a', '#ff0000').error, 'sixth wire should be refused');
 });
 test(G, 'Moving or turning a board keeps every connection', () => {
-  for (const e of EXAMPLES) { const d = e.build(), key = (q) => JSON.stringify(net(q).parts.map((p) => [p.id, p.nodes])), was = key(d); for (const rot of [0, 1, 2, 3]) ok(key(id(M.moveItem(d, PARTS, 'BB1', 7.25, -3.5, rot)).doc) === was, `${e.name} turned ${rot}`); }
+  for (const e of EXAMPLES) { const d = e.build(), key = (q) => JSON.stringify(net(q).parts.map((p) => [p.id, p.nodes])), was = key(d); for (const rot of [0, 1, 2, 3]) ok(key(id(M.moveItem(d, PARTS, 'BB1', 7.25, 103.5, rot)).doc) === was, `${e.name} turned ${rot}`); }
 });
 test(G, 'Files survive a round trip, and damaged ones are refused with a reason', () => {
   for (const e of EXAMPLES) { const d = e.build(); ok(equal(M.readBench(JSON.parse(JSON.stringify(d)), PARTS), d), e.name); }
@@ -81,3 +81,4 @@ test(G, 'Wire currents add up at every strip and terminal', () => {
     for (const x of d.wires) for (const [p, s] of [[x.a, 1], [x.b, -1]]) { if (!M.isPin(p)) continue; const [q] = p.split(':'), others = d.wires.filter((y) => y !== x && (y.a === p || y.b === p)); if (!others.length && q === 'PS1') near(w[x.id] * s * (p === 'PS1:0' ? 1 : -1), -r.results.PS1.i, 1e-6, `${e.name} ${x.id}`); } }
 });
 test(G, 'A chip dropped anywhere near the middle finds the gap, pin 1 and all', () => { const d = M.newBench(); for (const z of [-4, -2, 0, 1.4, 3]) { const r = id(M.addItem(d, PARTS, 'hc08', 0.3, z)), l = M.legs(r.doc, M.find(r.doc, r.id), PARTS); ok(l.every(M.isHole) && l[0].endsWith('e') && l[13].endsWith('f'), `${z}: ${l}`); } });
+test(G, 'Instruments and boards can’t be put on top of each other', () => { const d = ex('First light'); ok(/in the way/.test(M.moveItem(d, PARTS, 'PS1', 0, 0).error) && /in the way/.test(M.moveItem(d, PARTS, 'BB1', -30, -5).error) && /in the way/.test(M.addItem(d, PARTS, 'scope', 33, 0).error), 'overlap allowed'); ok(M.moveItem(d, PARTS, 'PS1', -40, -10).doc, 'free move refused'); for (const e of EXAMPLES) { const x = e.build(); for (const q of x.items) if (PARTS[q.type].foot || q.type === 'board') ok(M.moveItem(x, PARTS, q.id, q.x, q.z).doc, `${e.name}: ${q.id} overlaps`); } });
