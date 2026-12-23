@@ -138,6 +138,8 @@ export class Stage {
   }
 
   // ---- drawing ----
+  warm() { return this.r.compileAsync(this.scene, this.cam).catch(() => {}); }
+  plain() { if (!this.r.shadowMap.enabled) return; this.r.shadowMap.enabled = false; this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); this.dirty = true; } // for very slow graphics
   size(w, h) { const px = this.ratio; this.r.setPixelRatio(px); this.r.setSize(w, h, false); this.composer.setPixelRatio(px); this.composer.setSize(w, h); this.bloom.resolution.set(w / 2, h / 2); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.dirty = true; }
   frameAll(instant, inset = {}, only = null) { // point the camera at everything on the bench
     const b = new T.Box3(), boxes = this.items.children.filter((g) => !only || only.includes(g.userData.id)).map((g) => new T.Box3().setFromObject(g)); for (const x of boxes) { x.max.y = Math.min(x.max.y, 40); b.union(x); } if (b.isEmpty()) b.set(new T.Vector3(-20, 0, -15), new T.Vector3(20, 4, 15)); const c = b.getCenter(new T.Vector3()); c.y = 3;

@@ -13,8 +13,8 @@ import * as M from './model.js';
 import { Vector3 as V3 } from '../vendor/three.js';
 
 const $ = (id) => document.getElementById(id), view = $('view'), body = document.body, small = matchMedia('(max-width: 760px), (max-height: 480px)');
-let stage;
-try { stage = new Stage(view, PARTS); } catch (e) { $('nogl').hidden = false; for (const n of ['parts', 'dock', 'top']) $(n).hidden = true; throw e; }
+let stage; window.boot?.step('Starting 3D graphics');
+try { stage = new Stage(view, PARTS); } catch (e) { $('nogl').hidden = false; window.boot?.ready(); for (const n of ['parts', 'dock', 'top']) $(n).hidden = true; throw e; }
 document.fonts?.load('600 20px "Barlow Semi Condensed"').catch(() => {});
 
 const past = [], future = [];
@@ -108,6 +108,7 @@ function up(e) {
   if (d.pressing) return pick(d.pressing); if (!dragging) pick(d.hit?.id ?? null);
 }
 addEventListener('pointerup', up); addEventListener('pointercancel', up); view.addEventListener('pointerleave', () => { $('tip').hidden = true; if (!drag && !tool) stage.rings([]); }); view.addEventListener('contextmenu', (e) => e.preventDefault());
+view.addEventListener('webglcontextlost', (e) => { e.preventDefault(); toast('Your graphics driver restarted. Bringing the bench back.'); }); view.addEventListener('webglcontextrestored', () => { stage.r.shadowMap.needsUpdate = true; stage.dirty = true; });
 view.addEventListener('dblclick', (e) => { const h = stage.under(e.clientX, e.clientY); if (h && !h.board && !h.control) app.turn(h.id); });
 
 let hovered = '';
@@ -136,11 +137,11 @@ $('play').onclick = () => { runner.paused = !runner.paused; $('play').textConten
 $('speed').onchange = () => { runner.speed = runner.pace = Number($('speed').value); };
 $('partsBtn').onclick = () => { const on = body.classList.toggle('parts'); $('partsBtn').setAttribute('aria-expanded', on); };
 $('name').onchange = () => { const n = structuredClone(app.doc); n.name = $('name').value.trim() || 'My bench'; commit(n); }; $('name').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') $('name').blur(); };
-const inset = () => (small.matches ? { top: 60 / innerHeight, bottom: 70 / innerHeight } : { left: 236 / innerWidth, top: 66 / innerHeight, bottom: 78 / innerHeight, right: 20 / innerWidth });
+const inset = () => (!innerWidth || !innerHeight ? {} : small.matches ? { top: 60 / innerHeight, bottom: 70 / innerHeight } : { left: 236 / innerWidth, top: 66 / innerHeight, bottom: 78 / innerHeight, right: 20 / innerWidth });
 
-function tray(pics) {
+function tray() {
   const word = $('find').value.trim().toLowerCase(), hits = LIST.filter((p) => !word || `${p.name} ${p.about} ${p.group}`.toLowerCase().includes(word)), groups = [...new Set(hits.map((p) => p.group))];
-  $('tray').replaceChildren(...groups.flatMap((g) => [el('h2', { textContent: g }), el('div', { className: 'row' }, ...hits.filter((p) => p.group === g).map((p) => { const b = el('button', { title: p.about, onclick: () => (tool?.type === p.type ? cancel() : place(p.type)) }, el('img', { src: pics[p.type], alt: '' }), el('span', { textContent: p.name })); b.dataset.type = p.type; b.setAttribute('aria-pressed', false); return b; }))]), ...(hits.length ? [] : [el('p', { textContent: 'No part by that name yet.' })]));
+  $('tray').replaceChildren(...groups.flatMap((g) => [el('h2', { textContent: g }), el('div', { className: 'row' }, ...hits.filter((p) => p.group === g).map((p) => { const b = el('button', { title: p.about, onclick: () => (tool?.type === p.type ? cancel() : place(p.type)) }, el('img', { src: `assets/parts/${p.type}.png`, alt: '', onerror() { this.onerror = null; this.src = stage.portraits([p])[p.type]; } }), el('span', { textContent: p.name })); b.dataset.type = p.type; b.setAttribute('aria-pressed', false); return b; }))]), ...(hits.length ? [] : [el('p', { textContent: 'No part by that name yet.' })]));
 }
 function closeMenu() { $('menu').hidden = true; $('files').setAttribute('aria-expanded', false); }
 $('files').onclick = () => {
@@ -165,25 +166,31 @@ addEventListener('keydown', (e) => {
 
 // ---- the loop ----
 let was = 0, slow = 0, frames = 0;
-function resize() { stage.size(innerWidth, innerHeight); } addEventListener('resize', resize);
+let blind = false; function resize() { if (!innerWidth || !innerHeight) { blind = true; return stage.size(800, 600); } stage.size(innerWidth, innerHeight); if (blind) { blind = false; near = false; fit(true); } } // some browsers start a tab with no size addEventListener('resize', resize);
 function frame(now) { // steps time on by hand in tests: lab.frame(ms)
   const dt = Math.min(0.1, (now - was) / 1000 || 0.016); was = now; runner.tick(dt, small.matches ? 7 : 9); trouble(); stage.live(runner, dt); const drew = stage.render(dt); panel.tick(now / 1000);
-  if (drew && !app.still) { frames++; slow = slow * 0.95 + dt * 0.05; if (frames > 60 && slow > 0.03) { frames = 0; if (stage.fine) stage.fine = false; else if (stage.ratio > 1) stage.ratio = 1; resize(); } } // drop the glow, then the sharpness, if this device can't keep up
+  if (drew && !app.still) { frames++; slow = slow * 0.95 + dt * 0.05; if (frames > 25 && slow > 0.034) { frames = 0; if (stage.fine) stage.fine = false; else if (stage.ratio > 1) stage.ratio = 1; else stage.plain(); resize(); } } // drop the glow, then the sharpness, if this device can't keep up
 }
 app.where = (d, q) => M.where(d, q, PARTS); app.V = V3; app.frame = frame; app.commit = commit; app.load = load; app.pick = pick; app.examples = EXAMPLES;
-const loop = (t) => { if (!app.still) frame(t); requestAnimationFrame(loop); };
+const loop = (t) => { try { if (!app.still) frame(t); } catch (e) { console.error(e); window.boot?.crash(e); return; } requestAnimationFrame(loop); };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function start() {
   resize(); const link = location.hash.startsWith('#b='); let doc = null;
   if (link) { try { doc = M.readBench(await Keep.unpack(location.hash.slice(3)), PARTS); history.replaceState(null, '', location.pathname); } catch { toast('That link is damaged, so its bench couldn’t be opened.'); } }
-  if (!doc) { const l = Keep.last(); if (l) { try { doc = M.readBench(l, PARTS); } catch { /* start fresh */ } } } try { await document.fonts.load('600 20px "Barlow Semi Condensed"'); } catch { /* the fallback font is fine */ }
-  load(doc || EXAMPLES[0].build()); const pics = stage.portraits(LIST); tray(pics); $('find').oninput = () => tray(pics); resize(); near = false; fit(true); app.ready = true; requestAnimationFrame(loop);
+  if (!doc) { const l = Keep.last(); if (l) { try { doc = M.readBench(l, PARTS); } catch { /* start fresh */ } } } await Promise.race([document.fonts.load('600 20px "Barlow Semi Condensed"').catch(() => {}), wait(1500)]);
+  tray(); $('find').oninput = tray;
+  window.boot?.step('Placing the parts'); await wait(0);
+  try { load(doc || EXAMPLES[0].build()); } catch (e) { if (!doc) throw e; console.error(e); load(EXAMPLES[0].build()); toast('Your last bench couldn’t be shown, so here is an example instead.'); }
+  // Graphics programs are built in the background where the browser can, so the page keeps responding
+  window.boot?.step('Warming up the graphics'); await wait(30); await Promise.race([stage.warm(), wait(12000)]); resize(); near = false; fit(true); app.ready = true;
+  frame(performance.now()); window.boot?.ready(); requestAnimationFrame(loop);
 }
 start();
 if ('serviceWorker' in navigator) {
-  let had = !!navigator.serviceWorker.controller;
+  let had = !!navigator.serviceWorker.controller; const updating = had;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; });
   navigator.serviceWorker.register('sw.js').then((reg) => {
-    const offer = (w) => { if (w && navigator.serviceWorker.controller) note('An update is ready.', false, ['Use it now', () => w.postMessage('go')]); };
+    const offer = (w) => { if (w && updating) note('An update is ready.', false, ['Use it now', () => w.postMessage('go')]); };
     offer(reg.waiting); reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'installed') offer(w); }); });
   }).catch(() => {});
 }

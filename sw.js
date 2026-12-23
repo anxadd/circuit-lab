@@ -2,7 +2,7 @@
 // The version and file list are written by `node tools/stamp.js`. Run that
 // after any change, or phones will keep the old copy.
 // stamp:start
-const VERSION = '23e0d132793a';
+const VERSION = 'c68042db29c2';
 const FILES = [
  "./",
  "tests/",
@@ -14,6 +14,25 @@ const FILES = [
  "assets/icon-192.png",
  "assets/icon-512.png",
  "assets/icon.svg",
+ "assets/parts/battery.png",
+ "assets/parts/board.png",
+ "assets/parts/button.png",
+ "assets/parts/ceramic.png",
+ "assets/parts/diode.png",
+ "assets/parts/electrolytic.png",
+ "assets/parts/generator.png",
+ "assets/parts/inductor.png",
+ "assets/parts/led.png",
+ "assets/parts/motor.png",
+ "assets/parts/multimeter.png",
+ "assets/parts/panel.png",
+ "assets/parts/pot.png",
+ "assets/parts/resistor.png",
+ "assets/parts/scope.png",
+ "assets/parts/supply.png",
+ "assets/parts/switch.png",
+ "assets/parts/transistor.png",
+ "assets/parts/zener.png",
  "assets/report/Lexend-bold.ttf",
  "assets/report/Lexend-regular.ttf",
  "bench/app.js",
@@ -167,5 +186,5 @@ self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => 
 self.addEventListener('message', (e) => { if (e.data === 'go') self.skipWaiting(); });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(caches.open(NAME).then((c) => c.match(e.request, { ignoreSearch: true })).then((hit) => hit || fetch(e.request)));
+  e.respondWith(caches.open(NAME).then((c) => c.match(e.request, { ignoreSearch: true, ignoreVary: true })).catch(() => null).then((hit) => hit || fetch(e.request)));
 });

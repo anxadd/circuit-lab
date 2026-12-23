@@ -72,7 +72,8 @@ select option { background: #0B1938; }
 #menu button { width: 100%; flex-direction: column; align-items: flex-start; gap: 0; padding: 7px 10px; white-space: normal; text-align: left; }
 #menu small { font-size: 14px; font-weight: 400; color: var(--soft); }
 #menu .pair { display: flex; } #menu .pair button:last-child { width: auto; justify-content: center; color: var(--soft); }
-#nogl { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: #071433; } #nogl p { max-width: 460px; font-size: 18px; } #nogl a { color: var(--amber); }
+#boot { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; background: #071433; font-size: 20px; text-align: center; } #boot p { margin: 0; max-width: 620px; } #bootWhy { font-size: 15px; color: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; } #boot button { background: var(--amber); color: #1B1303; } #boot a { color: var(--amber); font-size: 16px; }
+#nogl { z-index: 21; position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: #071433; } #nogl p { max-width: 460px; font-size: 18px; } #nogl a { color: var(--amber); }
 
 @media (max-width: 760px), (max-height: 480px) {
   #top button, #top a { padding: 0 9px; } #top { gap: 1px; padding-left: 6px; padding-right: 6px; }
