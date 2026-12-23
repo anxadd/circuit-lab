@@ -1,0 +1,6 @@
+{
+  "name": "circuit-lab",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node tests/run.js", "stamp": "node tools/stamp.js" }
+}

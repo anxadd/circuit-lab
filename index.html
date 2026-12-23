@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Circuit Lab</title>
+<meta name="description" content="Draw a circuit, solve it, and export the table and graph for a lab report. Works offline.">
+<meta name="theme-color" content="#0F4A3C">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <input id="name" aria-label="Circuit name" maxlength="60" spellcheck="false" autocomplete="off">
+    <button id="undo" class="icon" aria-label="Undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
+    <button id="redo" class="icon" aria-label="Redo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="M16 5l4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h3"/></svg></button>
+    <button id="fit" class="icon" aria-label="Fit circuit to screen" title="Fit to screen (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    <button id="open">Open</button>
+    <button id="save">Save</button>
+    <button id="more" class="icon" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </header>
+
+  <section id="run" aria-label="Run">
+    <div id="modes" role="radiogroup" aria-label="Kind of analysis">
+      <button role="radio" data-mode="dc">DC</button><button role="radio" data-mode="time">Time</button><button role="radio" data-mode="phasor">Phasor</button><button role="radio" data-mode="sweep">Sweep</button>
+    </div>
+    <button id="go">Run</button>
+    <div id="settings"></div>
+  </section>
+
+  <nav id="palette" aria-label="Parts"></nav>
+
+  <main id="stage">
+    <svg id="sheet" tabindex="0" role="application" aria-label="Circuit sheet">
+      <defs>
+        <pattern id="minor" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#E2EEE7"/></pattern>
+        <pattern id="major" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="url(#minor)"/><path d="M100 0H0V100" fill="none" stroke="#C6DDD0"/></pattern>
+      </defs>
+      <rect id="paper" fill="url(#major)"/>
+      <g id="ink"></g>
+    </svg>
+    <div id="message" role="status" hidden><p></p><button aria-label="Close message">Close</button></div>
+  </main>
+
+  <section id="results" aria-label="Results" hidden>
+    <header>
+      <div id="views" role="tablist"><button role="tab" data-view="graph">Graph</button><button role="tab" data-view="table">Table</button></div>
+      <button id="csv">Save CSV</button><button id="png">Save graph</button>
+      <button id="closeResults" class="icon" aria-label="Close results"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <div id="traces"></div>
+    <div id="view"></div>
+  </section>
+
+  <aside id="inspector" aria-label="Selected part"></aside>
+</div>
+
+<div id="menu" role="menu" hidden></div>
+<dialog id="dialog"></dialog>
+<div id="toast" role="status" hidden></div>
+<input id="file" type="file" accept=".json,application/json" hidden>
+<noscript>Circuit Lab needs JavaScript.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>

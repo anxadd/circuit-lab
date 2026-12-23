@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Accuracy tests, Circuit Lab</title>
+<link rel="icon" href="../assets/icon.svg">
+<style>
+@font-face{font-family:B;font-weight:400;src:url(../assets/barlow-400.woff2)}@font-face{font-family:B;font-weight:600;src:url(../assets/barlow-600.woff2)}
+body{font:400 16px/1.4 B,"Arial Narrow",sans-serif;color:#16264C;background:#FDFEFD;margin:0 auto;padding:20px 16px 40px;max-width:760px}h1{font-size:26px;margin:14px 0 4px}h2{font-size:18px;margin:22px 0 4px}p{margin:4px 0;max-width:65ch}
+ul{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:52px 1fr;padding:5px 0;border-bottom:1px solid #DDEAE3}b{font-weight:600;color:#0F6B4C}.bad b,.bad small{color:#A8330F}small{grid-column:2;font-size:14px}a{color:#1D4FA8}
+</style></head><body>
+<a href="../">Back to the simulator</a>
+<h1 id="sum">Running the tests</h1>
+<p>Each one compares the simulator with a textbook formula or hand working, or checks that it refuses a circuit it shouldn’t answer.</p>
+<div id="out"></div>
+<script type="module">
+import { tests } from './kit.js';
+import './engine.test.js';
+import './editor.test.js';
+let bad = 0, group = '', ul;
+for (const t of tests) {
+  if (t.group !== group) { group = t.group; const h = document.createElement('h2'); h.textContent = group; ul = document.createElement('ul'); out.append(h, ul); }
+  const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); s.textContent = t.name;
+  try { await t.fn(); b.textContent = 'Pass'; li.append(b, s); } catch (e) { bad++; b.textContent = 'Fail'; const m = document.createElement('small'); m.textContent = e.message; li.className = 'bad'; li.append(b, s, m); }
+  ul.append(li); await new Promise((r) => setTimeout(r));
+}
+sum.textContent = bad ? `${bad} of ${tests.length} tests failed` : `All ${tests.length} tests passed`;
+</script></body></html>
