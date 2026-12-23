@@ -10,6 +10,8 @@ import { SolveError } from './errors.js';
 
 export const GROUND = '0';
 
+export const isNonlinear = (p) => (typeof p.def.nonlinear === 'function' ? p.def.nonlinear(p.params) : !!p.def.nonlinear);
+
 export class Circuit {
   constructor(netlist, library) {
     this.parts = [];
@@ -68,7 +70,7 @@ export class Circuit {
       if (nb) { p.branch = this.size; this.size += nb; for (let i = 0; i < nb; i++) this.branchOwner.push(p.id); }
       if (ns) { p.state = this.stateCount; this.stateCount += ns; }
     }
-    this.nonlinear = this.parts.some((p) => p.def.nonlinear);
+    this.nonlinear = this.parts.some((p) => isNonlinear(p));
   }
 
   // Which parts touch an unknown. Used to explain a singular matrix.

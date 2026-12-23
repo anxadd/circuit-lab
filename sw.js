@@ -2,7 +2,7 @@
 // The version and file list are written by `node tools/stamp.js`. Run that
 // after any change, or phones will keep the old copy.
 // stamp:start
-const VERSION = 'f7cec6e4039d';
+const VERSION = '8a84fcee3b6b';
 const FILES = [
  "./",
  "tests/",
@@ -31,6 +31,7 @@ const FILES = [
  "engine/matrix.js",
  "engine/solve.js",
  "engine/time.js",
+ "engine/vary.js",
  "index.html",
  "manifest.webmanifest",
  "output/files.js",
@@ -39,25 +40,40 @@ const FILES = [
  "output/tables.js",
  "output/traces.js",
  "parts/ammeter.js",
+ "parts/bjt-common.js",
+ "parts/bjt-npn.js",
+ "parts/bjt-pnp.js",
  "parts/capacitor.js",
  "parts/current-dc.js",
  "parts/current-signal.js",
+ "parts/diode-common.js",
+ "parts/diode.js",
  "parts/ground.js",
  "parts/index.js",
  "parts/inductor.js",
+ "parts/junction.js",
+ "parts/led.js",
  "parts/resistor.js",
  "parts/scope.js",
  "parts/signal-common.js",
+ "parts/transformer-ct.js",
+ "parts/transformer.js",
  "parts/two-pin.js",
  "parts/units.js",
  "parts/voltage-dc.js",
  "parts/voltage-signal.js",
  "parts/voltmeter.js",
  "parts/waveforms.js",
+ "parts/windings.js",
+ "parts/zener.js",
  "tests/editor.test.js",
  "tests/engine.test.js",
  "tests/index.html",
- "tests/kit.js"
+ "tests/kit.js",
+ "tests/spice-cases.js",
+ "tests/spice-reference.js",
+ "tests/spice.test.js",
+ "tests/stage2.test.js"
 ];
 // stamp:end
 const NAME = `circuit-lab-${VERSION}`;

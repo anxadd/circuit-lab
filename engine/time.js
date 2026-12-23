@@ -6,6 +6,7 @@ import { Circuit } from './circuit.js';
 import { checkWiring, checkJump } from './checks.js';
 import { Stamper, solvePoint, pinCurrents } from './solve.js';
 import { SolveError } from './errors.js';
+import { ratingNotes, extrasOf, mainOf, settle } from './dc.js';
 
 const G = 2 - Math.SQRT2;
 const C1 = 1 / (G * (2 - G)), C0 = ((1 - G) * (1 - G)) / (G * (2 - G));
@@ -26,7 +27,7 @@ export function* timeRun(netlist, library, opts) {
   let hMax = stop / 500;
   for (const p of c.parts) {
     const period = p.def.period?.(p.params);
-    if (period > 0) hMax = Math.min(hMax, period / 60);
+    if (period > 0) hMax = Math.min(hMax, period / (c.nonlinear ? 120 : 60));
     if (period > 0 && stop / period > MAX_STEPS / 100) {
       throw new SolveError('too-long', `${p.id} repeats ${Math.round(stop / period).toLocaleString('en')} times in this run, which is too much to compute. Shorten the run time to about ${Number((20 * period).toPrecision(2))} s to see 20 cycles.`, [p.id]);
     }
@@ -41,9 +42,8 @@ export function* timeRun(netlist, library, opts) {
   // Starting values of capacitor voltages and inductor currents
   let x0 = new Float64Array(n), f0;
   if (start === 'steady') {
-    checkWiring(c, 'dc');
     s.mode = 'dc'; s.holdAtStart = true;
-    solvePoint(s);
+    settle(s);
     s.holdAtStart = false;
     x0 = readStates('stateValue');
   } else {
@@ -51,11 +51,12 @@ export function* timeRun(netlist, library, opts) {
   }
   s.mode = 'time';
 
-  const t = [], V = c.nodeNames.map(() => []), I = c.parts.map((p) => p.pins.map(() => []));
+  const t = [], V = c.nodeNames.map(() => []), I = c.parts.map((p) => p.pins.map(() => [])), E = c.parts.map(() => []);
   const record = () => {
     t.push(s.t);
     for (let i = 0; i < V.length; i++) V[i].push(s.x[i]);
     c.parts.forEach((p, k) => pinCurrents(s, p).forEach((a, j) => I[k][j].push(a)));
+    c.parts.forEach((p, k) => extrasOf(s, p)?.forEach((v, j) => (E[k][j] ||= []).push(v)));
   };
 
   // Restart after t = 0 or a corner in a source: hold the states, and take one
@@ -63,7 +64,11 @@ export function* timeRun(netlist, library, opts) {
   const restart = (time, jump) => {
     s.t = time; s.after = true;
     if (jump) {
-      const held = (p) => { s.part = p; return p.def.states ? x0[p.state] : p.def.level ? p.def.level(s, p.params) : 0; };
+      const held = (l) => {
+        const p = l.part; s.part = p;
+        if (p.def.states) return p.def.held ? p.def.held(p.params, x0.subarray(p.state, p.state + p.def.states), l) : x0[p.state];
+        return p.def.level ? p.def.level(s, p.params) : 0;
+      };
       checkJump(c, held, held, fmtT(time));
     }
     s.alpha = 1 / (hMax * 1e-14);
@@ -96,18 +101,25 @@ export function* timeRun(netlist, library, opts) {
     s.alpha = 2 / (G * step);
     for (let k = 0; k < n; k++) s.beta[k] = -s.alpha * x0[k] - f0[k];
     const xBack = s.x;
-    solvePoint(s);
-    const xg = readStates('stateValue'), fg = readStates('stateRate');
+    let x1, f1, worst = 0;
+    try {
+      solvePoint(s);
+      const xg = readStates('stateValue'), fg = readStates('stateRate');
 
-    s.t = lands ? target : time + step;
-    for (let k = 0; k < n; k++) s.beta[k] = s.alpha * (C0 * x0[k] - C1 * xg[k]);
-    solvePoint(s);
-    const x1 = readStates('stateValue'), f1 = readStates('stateRate');
-
-    let worst = 0;
-    for (let k = 0; k < n; k++) {
-      const e = Math.abs(ERR * step * (f0[k] / G - fg[k] / (G * (1 - G)) + f1[k] / (1 - G)));
-      worst = Math.max(worst, e / (tol * Math.max(peak[k], Math.abs(x1[k])) + 1e-12));
+      s.t = lands ? target : time + step;
+      for (let k = 0; k < n; k++) s.beta[k] = s.alpha * (C0 * x0[k] - C1 * xg[k]);
+      solvePoint(s);
+      x1 = readStates('stateValue'); f1 = readStates('stateRate');
+      for (let k = 0; k < n; k++) {
+        const e = Math.abs(ERR * step * (f0[k] / G - fg[k] / (G * (1 - G)) + f1[k] / (1 - G)));
+        worst = Math.max(worst, e / (tol * Math.max(peak[k], Math.abs(x1[k])) + 1e-12));
+      }
+    } catch (e) {
+      // A nonlinear part may just need a smaller step. Give up only when the
+      // step is absurdly small.
+      if (e.code !== 'no-convergence' || step < stop * 1e-12) throw e;
+      s.x = xBack; h = step / 8;
+      continue;
     }
     const grow = worst > 0 ? 0.9 * Math.cbrt(1 / worst) : 3;
     if (worst > 1) {
@@ -132,10 +144,10 @@ export function* timeRun(netlist, library, opts) {
   c.nodeNames.forEach((name, i) => { nodes[name] = V[i]; });
   c.parts.forEach((p, k) => {
     const at = (q) => (p.pins[q] < 0 ? null : V[p.pins[q]]);
-    const a = at(0), b = p.pins.length > 1 ? at(1) : null;
-    parts[p.id] = { v: t.map((_, j) => (a ? a[j] : 0) - (b ? b[j] : 0)), i: I[k][0], pinI: I[k], pinV: p.pins.map((_, q) => at(q)), wired: p.wired };
+    const main = mainOf(p.def), a = at(main.v[0]), b = main.v[1] == null ? null : at(main.v[1]);
+    parts[p.id] = { v: t.map((_, j) => (a ? a[j] : 0) - (b ? b[j] : 0)), i: I[k][main.i], pinI: I[k], pinV: p.pins.map((_, q) => at(q)), wired: p.wired, extra: E[k] };
   });
-  return { kind: 'time', t, nodes, parts, notes: c.notes, steps };
+  return { kind: 'time', t, nodes, parts, notes: [...c.notes, ...ratingNotes(c, parts)], steps };
 }
 
 export function solveTime(netlist, library, opts) {

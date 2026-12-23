@@ -4,11 +4,11 @@
 // Rule for connections: things join where pins and wire ENDS meet. When a wire
 // end or pin lands on the middle of a wire, that wire is split there, so every
 // real junction is a wire end. Two wires that only cross stay separate.
-import { key, pinsOf, tidy, walk } from './geometry.js';
+import { key, pinsOf, pinDefs, tidy, walk } from './geometry.js';
 import { route } from './router.js';
 
 export const VERSION = 1;
-export const emptyDoc = () => ({ version: VERSION, name: 'Untitled', parts: [], wires: [], traces: null, run: { mode: 'dc', start: 'empty', from: 10, to: 100000, perDecade: 40, source: null, stop: null, peak: false, db: true } });
+export const emptyDoc = () => ({ version: VERSION, name: 'Untitled', parts: [], wires: [], traces: null, run: { mode: 'dc', start: 'empty', from: 10, to: 100000, perDecade: 40, source: null, stop: null, peak: false, db: true, vary: null } });
 const copy = (d) => structuredClone(d);
 
 export function cleanWires(doc, library) {
@@ -82,9 +82,11 @@ export function addPart(doc, library, type, x, y, rot = 0, params = {}) {
 // Returns null if some wire has no clear way through.
 export function relocate(doc, library, id, to) {
   const d = copy(doc), part = d.parts.find((p) => p.id === id), def = library[part.type];
-  const before = pinsOf(part, def);
+  // Pins are matched by name, since a new setting can add or remove some.
+  const before = pinsOf(part, def), oldNames = pinDefs(def, part.params).map((p) => p.name);
   Object.assign(part, to);
-  const after = pinsOf(part, def);
+  const now = pinsOf(part, def), newNames = pinDefs(def, part.params).map((p) => p.name);
+  const after = oldNames.map((n, k) => now[newNames.indexOf(n)] || before[k]);
   const fixed = new Set(d.parts.filter((p) => p.id !== id).flatMap((p) => pinsOf(p, library[p.type]).map((q) => key(...q))));
   const moved = new Map(before.map((p, k) => [key(...p), after[k]]).filter(([k]) => !fixed.has(k)));
   const stay = [], redo = [];
@@ -124,6 +126,7 @@ export function rename(doc, id, name) {
   d.parts.find((p) => p.id === id).id = name;
   if (d.traces) d.traces = d.traces.map((t) => (t && t.split(':')[0] === id ? name + t.slice(id.length) : t));
   if (d.run.source === id) d.run.source = name;
+  if (d.run.vary?.part === id) d.run.vary = { ...d.run.vary, part: name };
   return d;
 }
 
@@ -151,7 +154,7 @@ export function toNetlist(doc, library) {
 
   const parts = doc.parts.map((p, i) => ({
     id: p.id, type: p.type, params: p.params,
-    nodes: pins[i].map((k, j) => (library[p.type].pins[j].optional && uses.get(k) === 1 ? null : names.get(find(k)))),
+    nodes: pins[i].map((k, j) => (pinDefs(library[p.type], p.params)[j].optional && uses.get(k) === 1 ? null : names.get(find(k)))),
   }));
   return { netlist: { parts }, nodeAt: (x, y) => (up.has(key(x, y)) ? names.get(find(key(x, y))) : null) };
 }
@@ -185,7 +188,9 @@ export function readDoc(raw, library) {
     const v = raw.run?.[k], num = ['from', 'to', 'perDecade', 'stop'].includes(k);
     if (num ? typeof v === 'number' && v > 0 : v != null && (typeof run[k] === typeof v || k === 'source')) run[k] = v;
   }
-  if (!['dc', 'time', 'phasor', 'sweep'].includes(run.mode)) run.mode = 'dc';
+  if (!['dc', 'time', 'phasor', 'sweep', 'vary'].includes(run.mode)) run.mode = 'dc';
+  const v = raw.run?.vary, vp = v && parts.find((p) => p.id === v.part), vs = vp && library[vp.type].params.find((s) => s.key === v.param && !s.choices);
+  run.vary = vs ? { part: v.part, param: v.param, ...Object.fromEntries(['from', 'to', 'count'].filter((k) => Number.isFinite(v[k])).map((k) => [k, v[k]])) } : null;
   if (!seen.has(run.source)) run.source = null;
   const traces = Array.isArray(raw.traces) ? raw.traces.slice(0, 6).map((t) => (typeof t === 'string' && seen.has(t.split(':')[0]) ? t : null)) : null;
   return cleanWires({ ...base, name: String(raw.name || 'Untitled').slice(0, 60), parts, wires, traces, run }, library);

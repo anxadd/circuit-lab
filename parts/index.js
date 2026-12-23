@@ -11,6 +11,13 @@ import ground from './ground.js';
 import voltmeter from './voltmeter.js';
 import ammeter from './ammeter.js';
 import scope from './scope.js';
+import transformer from './transformer.js';
+import transformerCT from './transformer-ct.js';
+import diode from './diode.js';
+import zener from './zener.js';
+import led from './led.js';
+import npn from './bjt-npn.js';
+import pnp from './bjt-pnp.js';
 
-export const PARTS = [resistor, capacitor, inductor, voltageDC, voltageSignal, currentDC, currentSignal, ground, voltmeter, ammeter, scope];
+export const PARTS = [resistor, capacitor, inductor, transformer, transformerCT, voltageDC, voltageSignal, currentDC, currentSignal, ground, voltmeter, ammeter, scope, diode, zener, led, npn, pnp];
 export const LIBRARY = Object.fromEntries(PARTS.map((p) => [p.type, p]));

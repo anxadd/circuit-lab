@@ -13,12 +13,12 @@ text{font-family:"Barlow Semi Condensed","Arial Narrow",sans-serif;fill:#16264C;
 .read{fill:#A8330F;font-weight:600;font-size:15px}.node{fill:#A8330F;font-size:13px}
 .halo{paint-order:stroke;stroke:#FDFEFD;stroke-width:4px;stroke-linejoin:round}`;
 
-export function symbol(def, params, rot = 0) {
+export function symbol(def, params, rot = 0, live = null) {
   const icon = def.icon ? `<path d="${def.icon(params)}"/>` : '';
   const at = (x, y) => { const [a, b] = turn(x * U, y * U, rot); return `x="${a}" y="${b}"`; };
-  const marks = (def.marks || []).map((m) => `<text class="mark" ${at(m.x, m.y)}>${m.t}</text>`).join('');
+  const marks = ((typeof def.marks === 'function' ? def.marks(params, live) : def.marks) || []).map((m) => `<text class="mark" ${at(m.x, m.y)}>${m.t}</text>`).join('');
   const glyph = def.glyph ? `<text class="glyph" x="0" y="1">${def.glyph}</text>` : '';
-  return `<g class="sym" transform="rotate(${rot * 90})">${def.draw(params)}</g><g class="sym">${icon}</g>${marks}${glyph}`;
+  return `<g class="sym" transform="rotate(${rot * 90})">${def.draw(params, live)}</g><g class="sym">${icon}</g>${marks}${glyph}`;
 }
 
 function labels(part, def, reading) {
@@ -39,6 +39,12 @@ function labels(part, def, reading) {
   return lines.join('');
 }
 
+// Light from an LED that is on
+function lit(def, part, result) {
+  const g = result && def.glow?.(part.params, result);
+  return g && g.level > 0.03 ? `<circle r="${16 + 10 * g.level}" fill="${g.colour}" opacity="${(0.2 + 0.5 * g.level).toFixed(2)}"/>` : '';
+}
+
 const line = (w) => `M${w.map((p) => `${p[0] * U} ${p[1] * U}`).join('L')}`;
 
 // ui: { selected: {part|wire}, bad: [ids], readings: {id: [text]}, nodes: {name: text}, nodeAt, ghost, draft, target }
@@ -55,7 +61,7 @@ export function sheet(doc, library, ui = {}) {
   }
   doc.wires.forEach((w, i) => { if (ui.selected?.wire === i) out.push(`<path class="selwire" d="${line(w)}"/>`); });
   for (const w of doc.wires) out.push(`<path class="w" d="${line(w)}"/>`);
-  for (const p of doc.parts) out.push(`<g transform="translate(${p.x * U} ${p.y * U})">${symbol(library[p.type], p.params, p.rot)}</g>`);
+  for (const p of doc.parts) out.push(`<g transform="translate(${p.x * U} ${p.y * U})">${lit(library[p.type], p, ui.results?.[p.id])}${symbol(library[p.type], p.params, p.rot, ui.live?.[p.id])}</g>`);
   for (const [k, c] of count) {
     const [x, y] = k.split(',').map((v) => v * U);
     if (c > 2) out.push(`<circle class="j" cx="${x}" cy="${y}" r="3.6"/>`);

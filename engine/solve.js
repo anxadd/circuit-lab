@@ -2,6 +2,9 @@
 // with a Newton loop for nonlinear parts, then checks the answer.
 import { factorReal, substitute } from './matrix.js';
 import { SolveError, listNames } from './errors.js';
+import { isNonlinear } from './circuit.js';
+
+export const GMIN = 1e-12;
 
 // What a part sees while it adds itself to the matrix. Pins are numbered as in
 // the part file.
@@ -16,6 +19,7 @@ export class Stamper {
     this.alpha = 0;        // d/dt(state) = alpha * state + beta[k]
     this.beta = new Float64Array(circuit.stateCount);
     this.limited = false;
+    this.gmin = GMIN;      // tiny leak across every junction, as SPICE uses
   }
 
   clear() {
@@ -104,22 +108,34 @@ function newton(s) {
   return false;
 }
 
+const forget = (s) => { s.x = new Float64Array(s.c.size); for (const p of s.c.parts) p.memory = {}; };
+
+// Two ways round a hard start. Both finish on the true circuit, so they change
+// how the answer is found and not what it is.
+// 1. Put a large leak across every junction, then shrink it to nothing.
+function leakAway(s) {
+  forget(s);
+  let ok = true;
+  for (let g = 1e-2; g > GMIN && ok; g /= 10) { s.gmin = g; ok = newton(s); }
+  s.gmin = GMIN;
+  return ok && newton(s);
+}
+// 2. Ramp the sources up from zero, starting each step from the last answer.
+function rampUp(s) {
+  forget(s);
+  let ok = true;
+  for (let k = 1; k <= 50 && ok; k++) { s.scale = k / 50; ok = newton(s); }
+  s.scale = 1;
+  return ok;
+}
+
 // Solves at the stamper's present settings and leaves the answer in s.x.
 export function solvePoint(s) {
-  if (!newton(s)) {
-    let ok = false;
-    if (s.mode === 'dc') {
-      // Ramp the sources up from zero, starting each step from the last answer.
-      s.x = new Float64Array(s.c.size);
-      for (const p of s.c.parts) p.memory = {};
-      ok = true;
-      for (let k = 1; k <= 50 && ok; k++) { s.scale = k / 50; ok = newton(s); }
-      s.scale = 1;
-    }
-    if (!ok) {
-      const ids = s.c.parts.filter((p) => p.def.nonlinear).map((p) => p.id);
-      throw new SolveError('no-convergence', `The solver kept circling and never settled on an answer, so there is no result to show. The nonlinear parts are ${listNames(ids)}.`, ids);
-    }
+  const from = s.x;
+  if (!newton(s) && !leakAway(s) && !(s.mode === 'dc' && rampUp(s))) {
+    s.x = from;
+    const ids = s.c.parts.filter(isNonlinear).map((p) => p.id);
+    throw new SolveError('no-convergence', `The solver kept circling and never settled on an answer, so there is no result to show. The nonlinear parts are ${listNames(ids)}.`, ids);
   }
   verify(s);
 }

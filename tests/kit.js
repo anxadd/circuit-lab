@@ -22,13 +22,15 @@ export function refuses(fn, code, parts) {
   throw new Error(`gave an answer instead of refusing: ${JSON.stringify(r).slice(0, 200)}`);
 }
 // net('R1 a b 1000', ...) builds a netlist. First letter(s) pick the type.
-const KINDS = { R: ['resistor', 'r'], C: ['capacitor', 'c'], L: ['inductor', 'l'], VM: ['voltmeter'], AM: ['ammeter'], VS: ['voltage-signal'], IS: ['current-signal'], V: ['voltage-dc', 'v'], I: ['current-dc', 'i'], SC: ['scope'], D: ['test-diode', 'is'] };
+const KINDS = { R: ['resistor', 'r'], C: ['capacitor', 'c'], L: ['inductor', 'l'], VM: ['voltmeter'], AM: ['ammeter'], VS: ['voltage-signal'], IS: ['current-signal'], V: ['voltage-dc', 'v'], I: ['current-dc', 'i'], SC: ['scope'], D: ['test-diode', 'is'],
+  // Later stages. These go by the letters before the first digit.
+  DI: ['diode'], DZ: ['zener', 'vz'], LED: ['led'], QN: ['bjt-npn', 'bf'], QP: ['bjt-pnp', 'bf'], TR: ['transformer', 'ratio'], TC: ['transformer-ct', 'ratio'], MN: ['nmos'], MP: ['pmos'], OA: ['opamp'], MO: ['dc-motor'], PT: ['potentiometer'], TH: ['thermistor'], RT: ['rtd'], LM: ['lm35'], SG: ['strain-gauge'] };
 export function net(...lines) {
   const parts = [{ id: 'GND', type: 'ground', params: {}, nodes: ['0'] }];
   for (const line of lines) {
     const [text, extra] = Array.isArray(line) ? line : [line, {}];
     const w = text.split(/\s+/), id = w[0], [type, key] = KINDS[id.match(/^[A-Z]+/)[0]];
-    const n = type === 'scope' ? 3 : 2;
+    const n = LIBRARY[type]?.pins.length ?? 2;
     const params = {};
     for (const s of (LIBRARY[type]?.params || [])) params[s.key] = s.default;
     if (w[1 + n] != null) params[key] = Number(w[1 + n]);

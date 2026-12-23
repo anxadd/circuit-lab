@@ -9,11 +9,15 @@ export function traceList(doc, library) {
   for (const p of doc.parts) {
     const def = library[p.type];
     if (def.isGround) continue;
-    if (def.probes) def.probes.forEach((q, k) => meters.push({ key: `${p.id}:p${k}`, id: p.id, name: q.name ? `${p.id} ${q.name}` : p.id, unit: q.unit, probe: q }));
+    if (def.probes) def.probes.forEach((q, k) => meters.push({ key: `${p.id}:p${k}`, id: p.id, name: q.name ? `${p.id} ${q.name}` : p.id, unit: q.unit, probe: q, meter: true }));
+    else if (def.traces) def.traces.forEach((q, k) => others.push({ key: `${p.id}:p${k}`, id: p.id, name: `${p.id} ${q.name}`, unit: q.unit, probe: q }));
     else others.push({ key: `${p.id}:v`, id: p.id, name: `V(${p.id})`, unit: 'V' }, { key: `${p.id}:i`, id: p.id, name: `I(${p.id})`, unit: 'A' });
   }
   return [...meters, ...others];
 }
+
+// What each unit is called on a graph
+export const QUANTITY = { V: 'Voltage', A: 'Current', rpm: 'Speed' };
 
 // Reads one value from a part's result: a number, or a phasor.
 // Returns null when the part, or that scope channel, isn't wired.
@@ -21,18 +25,20 @@ export function readTrace(tr, parts) {
   const r = parts[tr.id];
   if (!r) return null;
   if (!tr.probe) return tr.unit === 'V' ? r.v : r.i;
+  if (tr.probe.extra != null) return r.extra?.[tr.probe.extra] ?? null;
   if (tr.probe.current != null) return r.pinI[tr.probe.current];
   if (!r.wired[tr.probe.p]) return null;
-  const a = r.pinV[tr.probe.p], b = r.pinV[tr.probe.q];
+  const a = r.pinV[tr.probe.p], b = tr.probe.q == null ? 0 : r.pinV[tr.probe.q];
   return typeof a === 'number' ? a - b : C.sub(a, b);
 }
 export function readSeries(tr, res) { // Time mode: an array
   const r = res.parts[tr.id];
   if (!r) return null;
   if (!tr.probe) return tr.unit === 'V' ? r.v : r.i;
+  if (tr.probe.extra != null) return r.extra?.[tr.probe.extra] ?? null;
   if (tr.probe.current != null) return r.pinI[tr.probe.current];
   if (!r.wired[tr.probe.p]) return null;
-  const a = r.pinV[tr.probe.p], b = r.pinV[tr.probe.q];
+  const a = r.pinV[tr.probe.p], b = tr.probe.q == null ? null : r.pinV[tr.probe.q];
   return res.t.map((_, k) => (a ? a[k] : 0) - (b ? b[k] : 0));
 }
 

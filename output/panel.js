@@ -1,7 +1,7 @@
 // The results panel: which traces are on, the graph, the table and exports.
 import { drawChart, drawPhasors } from './plot.js';
-import { COLORS, traceList, readTrace, readSeries, measure, interp } from './traces.js';
-import { dcTables, timeTable, phasorTable, powerTable, sweepTable, sweepColumns, unwrap } from './tables.js';
+import { QUANTITY, COLORS, traceList, readTrace, readSeries, measure, interp } from './traces.js';
+import { dcTables, timeTable, varyTable, phasorTable, powerTable, sweepTable, sweepColumns, unwrap } from './tables.js';
 import { toCSV, download, safeName, canvasImage } from './files.js';
 import { describeResponse } from '../engine/index.js';
 import * as C from '../engine/complex.js';
@@ -25,11 +25,11 @@ export class Panel {
   // Traces that are on, in fixed colour slots, skipping any with no reading.
   active() {
     const all = traceList(this.app.doc, this.app.library);
-    const readable = (t) => (this.res.kind === 'time' ? readSeries(t, this.res) : readTrace(t, (this.res.kind === 'sweep' ? this.res.points[0] : this.res).parts)) != null;
+    const readable = (t) => (this.res.kind === 'time' ? readSeries(t, this.res) : readTrace(t, (this.res.points ? this.res.points[0] : this.res).parts)) != null;
     if (!this.app.doc.traces?.some((k) => all.some((t) => t.key === k && readable(t)))) {
-      const meters = all.filter((t) => t.probe && readable(t));
-      const plain = all.filter((t) => !t.probe && readable(t) && !this.app.partIsSource(t.id));
-      this.app.doc.traces = (meters.length ? meters : plain.filter((t) => t.unit === 'V').slice(0, 3).concat(this.res.kind === 'phasor' ? plain.filter((t) => t.unit === 'A').slice(0, 1) : [])).slice(0, 6).map((t) => t.key);
+      const meters = all.filter((t) => t.meter && readable(t));
+      const plain = all.filter((t) => !t.meter && readable(t) && !this.app.partIsSource(t.id));
+      this.app.doc.traces = (meters.length ? meters : plain.filter((t) => t.unit === (this.res.kind === 'vary' ? 'A' : 'V')).slice(0, this.res.kind === 'vary' ? 1 : 3).concat(this.res.kind === 'phasor' ? plain.filter((t) => t.unit === 'A').slice(0, 1) : [])).slice(0, 6).map((t) => t.key);
       this.app.autosave();
     }
     this.all = all.filter(readable);
@@ -47,7 +47,7 @@ export class Panel {
     for (const b of $('views').children) b.setAttribute('aria-selected', b.dataset.view === view);
     this.chart = null;
     $('view').replaceChildren(); $('view').scrollTop = 0; $('traces').replaceChildren();
-    if (dc) { this.tables = dcTables(res); this.showTables(this.tables, res.notes); return; }
+    if (dc) { this.tables = dcTables(res, traceList(this.app.doc, this.app.library)); this.showTables(this.tables, res.notes); return; }
 
     const on = (this.on = this.active());
     for (const t of on) {
@@ -70,7 +70,7 @@ export class Panel {
     if (res.kind === 'phasor') $('traces').append(el('button', { textContent: this.app.doc.run.peak ? 'Show RMS' : 'Show peak', onclick: () => { this.app.doc.run.peak = !this.app.doc.run.peak; this.app.autosave(); this.app.refresh(); this.render(); } }));
 
     const peak = this.app.doc.run.peak;
-    this.tables = res.kind === 'time' ? [timeTable(res, on)] : res.kind === 'phasor' ? [phasorTable(res, on, peak), powerTable(res)] : [sweepTable(res, on, this.inUnit)];
+    this.tables = res.kind === 'time' ? [timeTable(res, on)] : res.kind === 'vary' ? [varyTable(res, on)] : res.kind === 'phasor' ? [phasorTable(res, on, peak), powerTable(res)] : [sweepTable(res, on, this.inUnit)];
     if (view === 'table') return this.showTables(this.tables, res.notes);
     if (res.kind === 'phasor') this.phasorChart(); else this.lineChart();
   }
@@ -93,9 +93,11 @@ export class Panel {
   spec() {
     const { res, on } = this, title = this.app.doc.name;
     const split = (unit) => on.filter((t) => t.unit === unit);
-    if (res.kind === 'time') {
-      const pane = (label, unit) => ({ label, unit, series: split(unit).map((t) => ({ name: t.name, color: t.color, x: res.t, y: readSeries(t, res), unit })) });
-      return { title, x: { label: 'Time', unit: 's', min: 0, max: res.t.at(-1) }, panes: [pane('Voltage', 'V'), pane('Current', 'A')].filter((p) => p.series.length) };
+    if (res.kind === 'time' || res.kind === 'vary') {
+      const time = res.kind === 'time', flip = !time && res.x[0] > res.x.at(-1), x = time ? res.t : flip ? [...res.x].reverse() : res.x;
+      const y = (t) => { if (time) return readSeries(t, res); const v = res.points.map((p) => readTrace(t, p.parts)); return flip ? v.reverse() : v; };
+      const panes = [...new Set(on.map((t) => t.unit))].map((unit) => ({ label: QUANTITY[unit] || '', unit, plain: unit === 'rpm', series: split(unit).map((t) => ({ name: t.name, color: t.color, x, y: y(t), unit })) }));
+      return { title, x: time ? { label: 'Time', unit: 's', min: 0, max: res.t.at(-1) } : { label: res.label, unit: res.unit, min: x[0], max: x.at(-1) }, panes };
     }
     const cols = sweepColumns(res.fine, on), db = this.app.doc.run.db, ratio = cols.filter((c) => c.trace.unit === this.inUnit), other = cols.filter((c) => c.trace.unit !== this.inUnit);
     const s = (c, y, unit) => ({ name: c.trace.name, color: c.trace.color, x: res.fine.f, y, unit });
@@ -131,7 +133,7 @@ export class Panel {
       const rows = on.map((t) => { const m = measure(res.t, readSeries(t, res)); return [t.name, ...[m.hi, m.lo, m.mean, m.rms].map((v) => ({ n: v, unit: t.unit }))]; });
       under.append(el('table', {}, el('thead', {}, el('tr', {}, ...['Over this run', 'Highest', 'Lowest', 'Average', 'RMS'].map((h) => el('th', { textContent: h })))), el('tbody', {}, ...rows.map((r) => el('tr', {}, ...r.map((c) => el('td', { textContent: cellText(c) })))))));
       under.append(el('p', { textContent: 'These cover the whole run, start-up included. For steady values, use Phasor.' }));
-    } else {
+    } else if (res.kind === 'sweep') {
       for (const { t, ratio, d } of this.facts) {
         const p = el('p', {}, el('strong', { textContent: `${t.name}: ` }));
         if (d.reason) p.append(d.reason);

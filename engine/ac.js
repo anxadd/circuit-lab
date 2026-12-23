@@ -4,7 +4,8 @@ import { Circuit } from './circuit.js';
 import { checkWiring } from './checks.js';
 import { solveComplex } from './matrix.js';
 import { SolveError, listNames } from './errors.js';
-import { Stamper, solvePoint } from './solve.js';
+import { operatingPoint, mainOf } from './dc.js';
+import { isNonlinear } from './circuit.js';
 import { cx, toC, abs, add, sub, mul, conj } from './complex.js';
 
 class ACStamper {
@@ -20,6 +21,9 @@ class ACStamper {
   _n(i) { return i < 0 ? cx(0) : cx(this.x[2 * i], this.x[2 * i + 1]); }
   v(p, q) { const a = this._n(this.part.pins[p]); return q == null ? a : sub(a, this._n(this.part.pins[q])); }
   i(k = 0) { return this._n(this.part.branch + k); }
+  // The DC values that nonlinear parts are linearised around.
+  opV(p, q) { this.op.part = this.part; return this.op.v(p, q); }
+  opI(k = 0) { this.op.part = this.part; return this.op.i(k); }
   conductance(p, q, g) {
     const a = this.part.pins[p], b = this.part.pins[q], m = mul(g, -1);
     this._a(a, a, g); this._a(b, b, g); this._a(a, b, m); this._a(b, a, m);
@@ -62,7 +66,8 @@ function solveAt(s, f, drive) {
     p.pins.forEach((k, j) => { if (k >= 0) { sum[k] = add(sum[k], pinI[j]); big[k] = Math.max(big[k], abs(pinI[j])); } });
     // Complex power from peak phasors: S = V I* / 2
     const S = pinV.reduce((a, v, j) => add(a, mul(mul(v, conj(pinI[j])), 0.5)), cx(0));
-    parts[p.id] = { v: pinV.length > 1 ? sub(pinV[0], pinV[1]) : pinV[0], i: pinI[0], S, pinV, pinI, wired: p.wired };
+    const main = mainOf(p.def), [a, b] = main.v;
+    parts[p.id] = { v: b == null ? pinV[a] : sub(pinV[a], pinV[b]), i: pinI[main.i], extra: p.def.extrasAC?.(s, p.params), S, pinV, pinI, wired: p.wired };
   }
   for (let k = 0; k < c.size; k++) {
     let left = cx(-b[2 * k], -b[2 * k + 1]), size = abs(left);
@@ -79,16 +84,18 @@ function prepare(netlist, library) {
   checkWiring(c, 'ac');
   let op = null;
   if (c.nonlinear) { // nonlinear parts are linearised around their DC point
-    checkWiring(c, 'dc');
-    op = new Stamper(c);
-    solvePoint(op);
+    op = operatingPoint(c);
   }
   return new ACStamper(c, op);
+}
+function smallSignalNote(c) {
+  const ids = c.parts.filter(isNonlinear).map((p) => p.id);
+  return ids.length ? [`${listNames(ids)} ${ids.length > 1 ? 'are' : 'is'} treated as linear around the DC point, so this is right for small signals only. For large ones, or to see clipping, use Time mode.`] : [];
 }
 
 // All sources at their own amplitude, at one shared frequency.
 export function solvePhasor(netlist, library) {
-  const s = prepare(netlist, library), notes = [...s.c.notes], sines = [];
+  const s = prepare(netlist, library), notes = [...s.c.notes, ...smallSignalNote(s.c)], sines = [];
   for (const p of s.c.parts) {
     if (!p.def.phasor) continue;
     const ph = p.def.phasor(p.params);
@@ -124,7 +131,7 @@ export function sweep(netlist, library, { source, from, to, perDecade = 40 }) {
     const x = k === count - 1 ? to : from * Math.pow(to / from, k / (count - 1));
     f.push(x); points.push(at(x));
   }
-  const notes = [...s.c.notes];
+  const notes = [...s.c.notes, ...smallSignalNote(s.c)];
   const others = s.c.parts.filter((p) => p.def.phasor && p !== src).map((p) => p.id);
   if (others.length) notes.push(`${listNames(others)} ${others.length > 1 ? 'are' : 'is'} switched off during the sweep.`);
   // The table keeps the even steps. The graph gets extra solved points wherever

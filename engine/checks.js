@@ -1,6 +1,7 @@
 // Checks the wiring before solving, so a bad circuit gets a reason, not a number.
 //
 // Each part describes itself with links(params, mode): [{a, b, kind}]
+// (leave b out for a link to ground)
 //   'conducts'  current depends on voltage (resistor)
 //   'voltage'   forces the voltage between two pins (battery, ammeter)
 //   'current'   forces the current (current source)
@@ -17,7 +18,7 @@ class Groups {
 }
 
 const allLinks = (c, mode) => c.parts.flatMap((p) =>
-  p.def.links(p.params, mode).map((l) => ({ ...l, part: p, na: p.pins[l.a] + 1, nb: p.pins[l.b] + 1 })));
+  p.def.links(p.params, mode).map((l) => ({ ...l, part: p, na: p.pins[l.a] + 1, nb: l.b == null ? 0 : p.pins[l.b] + 1 })));
 // Node numbers are shifted by one here so that ground is 0.
 
 function pathParts(edges, from, to) {
@@ -83,7 +84,7 @@ export function checkWiring(c, mode) {
 // At the start of a time run, and at every sudden source step, a capacitor
 // keeps its voltage and an inductor keeps its current. If that clashes with an
 // ideal source the real answer is an infinite spike, so refuse.
-//   voltageOf(part) / currentOf(part): value held at this instant, first pin
+//   voltageOf(link) / currentOf(link): value held at this instant, first pin
 //   relative to second.
 export function checkJump(c, voltageOf, currentOf, when) {
   const links = allLinks(c, 'jump'), n = c.nodeCount + 1;
@@ -91,7 +92,7 @@ export function checkJump(c, voltageOf, currentOf, when) {
   const edges = [], pot = new Array(n).fill(0), g = new Groups(n);
   for (const l of links) {
     if (l.kind !== 'voltage') continue;
-    const v = voltageOf(l.part);
+    const v = voltageOf(l);
     const ga = g.find(l.na), gb = g.find(l.nb);
     if (ga === gb) {
       const miss = pot[l.na] - pot[l.nb] - v;
@@ -113,7 +114,7 @@ export function checkJump(c, voltageOf, currentOf, when) {
   for (const l of links) if (l.kind === 'conducts' || l.kind === 'voltage') h.join(l.na, l.nb);
   const sum = new Map(), size = new Map(), who = new Map();
   for (const l of forced) {
-    const i = currentOf(l.part), a = h.find(l.na), b = h.find(l.nb);
+    const i = currentOf(l), a = h.find(l.na), b = h.find(l.nb);
     if (a === b) continue;
     for (const [k, s] of [[a, -1], [b, 1]]) {
       sum.set(k, (sum.get(k) || 0) + s * i);

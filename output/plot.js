@@ -52,7 +52,7 @@ export function drawChart(ctx, w, h, spec, { title = false } = {}) {
   layout.toX = (p) => { const v = x0 + ((p - left) / (right - left)) * (x1 - x0); return X.log ? 10 ** v : v; };
   layout.px = px;
   const xt = X.log ? logTicks(X.min, X.max, right - left) : { major: niceTicks(X.min, X.max, Math.max(3, (right - left) / 80)), minor: [] };
-  const [xs, xp] = X.log ? [1, ''] : scaleFor(X.max);
+  const [xs, xp] = X.log || /^(°C|%|)$/.test(X.unit) ? [1, ''] : scaleFor(Math.max(Math.abs(X.min), Math.abs(X.max)));
 
   spec.panes.forEach((pane, i) => {
     const t = top + i * (ph + gap) + gap, b = t + ph, [lo, hi] = yRange(pane);
@@ -114,11 +114,11 @@ export function drawChart(ctx, w, h, spec, { title = false } = {}) {
   ctx.font = `400 13px ${FONT}`; ctx.fillStyle = SOFT; ctx.textAlign = 'center';
   let last = -Infinity;
   for (const v of xt.major) {
-    const s = X.log ? format(v, '', 3) : String(Number((v / xs).toPrecision(6))), tw = ctx.measureText(s).width;
+    const s = X.log ? format(v, '', 3) : String(Number((v / xs).toPrecision(6))).replace('-', '−'), tw = ctx.measureText(s).width;
     if (px(v) - tw / 2 < last + 6) continue;
     ctx.fillText(s, Math.min(px(v), right - tw / 2 + 8), bottom + 12); last = px(v) + tw / 2;
   }
-  ctx.fillStyle = INK; ctx.fillText(`${X.label} (${xp}${X.unit})`, (left + right) / 2, h - 11);
+  ctx.fillStyle = INK; ctx.fillText(xp + X.unit ? `${X.label} (${xp}${X.unit})` : X.label, (left + right) / 2, h - 11);
   ctx.restore();
   return layout;
 }

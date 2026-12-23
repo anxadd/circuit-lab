@@ -1,11 +1,11 @@
 // Ties the pieces together: drawing, engine, results, saving.
 import { LIBRARY, PARTS } from './parts/index.js';
 import { parseValue, format } from './parts/units.js';
-import { solveDC, solvePhasor, sweep, timeRun } from './engine/index.js';
+import { solveDC, solvePhasor, sweep, vary, timeRun } from './engine/index.js';
 import * as C from './engine/complex.js';
 import { emptyDoc, addPart, addWire, relocate, removePart, removeWire, rename, toNetlist, readDoc, History } from './editor/document.js';
 import { route } from './editor/router.js';
-import { UNIT, pinsOf, key } from './editor/geometry.js';
+import { UNIT, pinsOf, boxDef, key } from './editor/geometry.js';
 import { sheet, symbol, bounds, sheetImage, SHEET_CSS } from './editor/view.js';
 import { attachInput } from './editor/input.js';
 import { EXAMPLES } from './editor/examples.js';
@@ -30,7 +30,7 @@ const app = {
     const doc = this.dragDoc || this.doc, dc = this.result?.kind === 'dc';
     $('ink').innerHTML = sheet(doc, LIBRARY, {
       selected: this.selected, bad: this.bad, ghost: this.ghost, draft: this.draft, target: this.target,
-      readings: this.readings(), nodeAt: this.nodeAt,
+      readings: this.readings(), nodeAt: this.nodeAt, results: dc ? this.result.parts : null,
       nodes: dc ? Object.fromEntries(Object.entries(this.result.nodes).map(([n, v]) => [n, `${n}  ${format(v, 'V')}`])) : null,
     });
     svg.classList.toggle('placing', !!this.armed); svg.classList.toggle('wiring', !!this.wireFrom);
@@ -40,7 +40,7 @@ const app = {
     if (!r || (r.kind !== 'dc' && r.kind !== 'phasor')) return null;
     const out = {};
     for (const t of traceList(this.doc, LIBRARY)) {
-      if (!t.probe) continue;
+      if (!t.meter) continue;
       const v = readTrace(t, r.parts);
       if (v == null) continue;
       const m = C.abs(v) * (this.doc.run.peak ? 1 : Math.SQRT1_2);
@@ -183,10 +183,16 @@ const app = {
   palette() {
     const groups = [...new Set(PARTS.map((p) => p.group))];
     if (!$('palette').children.length) {
+      // Phones show one group at a time, chosen here. Laptops show them all.
+      this.group = groups.includes(this.group) ? this.group : groups[0];
+      const pick = el('select', { ariaLabel: 'Kind of part' }, ...groups.map((g) => el('option', { value: g, textContent: g })));
+      pick.value = this.group;
+      pick.onchange = () => { this.group = pick.value; this.palette(); $('palette').scrollTo(0, 0); };
+      $('palette').append(pick);
       for (const g of groups) {
-        const box = el('div', { className: 'group' }, el('h2', { textContent: g }));
+        const box = el('div', { className: 'group' }, el('h2', { textContent: g })); box.dataset.group = g;
         for (const def of PARTS.filter((p) => p.group === g)) {
-          const params = Object.fromEntries(def.params.map((s) => [s.key, s.default])), [a, b, c, d] = def.box.map((v) => v * UNIT);
+          const params = Object.fromEntries(def.params.map((s) => [s.key, s.default])), [a, b, c, d] = boxDef(def, params).map((v) => v * UNIT);
           const btn = el('button'); btn.dataset.type = def.type;
           btn.innerHTML = `<svg viewBox="${a - 3} ${b - 3} ${c - a + 6} ${d - b + 6}" aria-hidden="true">${symbol(def, params)}</svg><span>${def.name}</span>`;
           btn.onclick = () => this.arm(def.type);
@@ -195,6 +201,7 @@ const app = {
         $('palette').append(box);
       }
     }
+    for (const b of $('palette').querySelectorAll('.group')) b.classList.toggle('off', this.group !== b.dataset.group);
     for (const b of $('palette').querySelectorAll('button')) b.setAttribute('aria-pressed', this.armed?.type === b.dataset.type);
   },
 
@@ -260,13 +267,27 @@ const app = {
     for (const spec of def.params) {
       if (spec.when && !spec.when(p.params)) continue;
       kids.push(this.field(spec, p.params[spec.key], (v) => {
-        this.commit({ ...this.doc, parts: this.doc.parts.map((q) => (q.id === p.id ? { ...q, params: { ...q.params, [spec.key]: v } } : q)) }); return null;
+        const params = { ...p.params, [spec.key]: v };
+        // Some settings change the pins, so the wires have to be re-laid.
+        const next = typeof def.pins === 'function' ? relocate(this.doc, LIBRARY, p.id, { params }) : { ...this.doc, parts: this.doc.parts.map((q) => (q.id === p.id ? { ...q, params } : q)) };
+        if (!next) return 'No room for the extra wires here. Move the part first.';
+        this.commit(next); return null;
       }));
     }
-    if (r) kids.push(facts([['Voltage', format(r.v, 'V')], ['Current', format(r.i, 'A')], [r.power < -1e-15 ? 'Supplies' : 'Uses', format(Math.abs(r.power), 'W')]]));
+    if (r) kids.push(facts([['Voltage', format(r.v, 'V')], ['Current', format(r.i, 'A')], [r.power < -1e-15 ? 'Supplies' : 'Uses', format(Math.abs(r.power), 'W')], ...traceList({ parts: [p] }, LIBRARY).filter((t) => t.probe && !t.meter).map((t) => [t.probe.name, format(readTrace(t, this.result.parts), t.unit)]), ...(def.facts?.(p.params, r) || [])]));
     box.replaceChildren(...kids);
   },
 
+  // What Vary changes. Starts with the first source and a sensible range.
+  varyChoices() {
+    return this.doc.parts.flatMap((p) => LIBRARY[p.type].params.filter((s) => !s.choices && (!s.when || s.when(p.params)) && !['v0', 'i0', 'freq', 'phase', 'duty', 'delay', 'width', 'amp', 'low', 'high'].includes(s.key)).map((s) => ({ p, s, key: `${p.id}|${s.key}` })));
+  },
+  varySetup() {
+    const all = this.varyChoices(), v = this.doc.run.vary, c = (v && all.find((x) => x.p.id === v.part && x.s.key === v.param)) || all.find((x) => x.s.vary) || all.find((x) => LIBRARY[x.p.type].phasor) || all[0];
+    if (!c) return {};
+    const same = v && c.p.id === v.part && c.s.key === v.param ? v : {}, [from, to] = c.s.vary || (LIBRARY[c.p.type].phasor ? [0, c.p.params[c.s.key] || 1] : [c.p.params[c.s.key] / 10, c.p.params[c.s.key] * 2]);
+    return { part: c.p.id, param: c.s.key, from: same.from ?? from, to: same.to ?? to, count: same.count ?? 101 };
+  },
   autoStop() {
     const f = this.doc.parts.filter((p) => LIBRARY[p.type].period).map((p) => LIBRARY[p.type].period(p.params)).filter((T) => T > 0);
     return f.length ? Number((5 * Math.max(...f)).toPrecision(3)) : 0.01;
@@ -285,6 +306,12 @@ const app = {
         this.field({ key: 'from', label: 'From', unit: 'Hz', positive: true }, run.from, set('from')),
         this.field({ key: 'to', label: 'To', unit: 'Hz', positive: true }, run.to, set('to')),
         this.field({ key: 'perDecade', label: 'Points per decade', unit: '', min: 2, max: 500 }, run.perDecade, set('perDecade')));
+    }
+    else if (run.mode === 'vary') {
+      const all = this.varyChoices(), v = this.varySetup(), unit = all.find((c) => c.key === `${v.part}|${v.param}`)?.s.unit || '';
+      const put = (k) => (x) => { this.setRun({ vary: { ...this.varySetup(), [k]: x } }); return null; };
+      kids.push(this.field({ key: 'what', label: 'Change', choices: all.length ? all.map((c) => [c.key, `${c.p.id} ${c.s.label.toLowerCase()}`]) : [['', 'nothing yet']] }, `${v.part}|${v.param}`, (x) => { const [part, param] = x.split('|'); this.setRun({ vary: { part, param } }); }),
+        this.field({ key: 'vfrom', label: 'From', unit }, v.from ?? null, put('from')), this.field({ key: 'vto', label: 'To', unit }, v.to ?? null, put('to')), this.field({ key: 'vcount', label: 'Points', unit: '', min: 2, max: 1000 }, v.count ?? null, put('count')));
     }
     box.replaceChildren(...kids);
   },
@@ -310,6 +337,7 @@ const app = {
       let res;
       if (run.mode === 'dc') res = solveDC(netlist, LIBRARY);
       else if (run.mode === 'phasor') res = solvePhasor(netlist, LIBRARY);
+      else if (run.mode === 'vary') res = vary(netlist, LIBRARY, this.varySetup());
       else if (run.mode === 'sweep') res = sweep(netlist, LIBRARY, { ...run, source: this.sweepSource() });
       else {
         const steps = timeRun(netlist, LIBRARY, { stop: run.stop ?? this.autoStop(), start: run.start });
@@ -413,6 +441,8 @@ const app = {
       h('Time'), p('Voltages and currents as they change. “Starting values” begins from each capacitor’s and inductor’s own starting value, normally zero. “Already settled” begins from the DC answer.'),
       h('Phasor'), p('One frequency, steady state. Readings are RMS unless you switch to peak. Source amplitudes are always peak.'),
       h('Sweep'), p('Turns one source into a 1 V (or 1 A) sine and steps its frequency. The other sources are switched off.'),
+      h('Vary'), p('Solves DC over and over while one setting changes. Use it for a diode or transistor curve.'),
+      h('Semiconductors'), p('Diodes and transistors use the same equations as SPICE at 27 °C, without capacitance or switching delay. Phasor and Sweep treat them as linear around the DC point.'),
       h('Ideal parts'), p('Meters don’t load the circuit. Batteries have no internal resistance, and capacitors and inductors have no losses. Real lab readings will differ a little.'),
       h('Values'), p('Type 4.7k, 4k7, 10u or 2.2M. Small m is milli and capital M is mega.'),
       h('When it refuses'), p('If a circuit has no single answer, you get the reason and the parts are marked in red. The app never fills in a guess.'));

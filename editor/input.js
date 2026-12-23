@@ -3,7 +3,7 @@
 //   drag a part                 move it
 //   drag empty paper            pan; two fingers or the wheel zoom
 //   tap                         select, or place the chosen part
-import { UNIT as U, pinsOf, boxOf, walk, key } from './geometry.js';
+import { UNIT as U, pinDefs, pinsOf, boxOf, walk, key } from './geometry.js';
 
 export function attachInput(svg, app) {
   const pointers = new Map();
@@ -27,7 +27,7 @@ export function attachInput(svg, app) {
     // The middle of a part always grabs the part, even with a pin close by.
     if (part && pin) {
       const def = app.library[part.type], [a, b, c, d] = boxOf(part, def), mx = ((a + c) / 2) * U, my = ((b + d) / 2) * U;
-      if (def.pins.length > 1 && Math.hypot(mx - x, my - y) < pin.d + 6) return { part };
+      if (pinDefs(def, part.params).length > 1 && Math.hypot(mx - x, my - y) < pin.d + 6) return { part };
     }
     if (pin) return { pin: pin.at, part };
     if (part) return { part };
@@ -112,7 +112,7 @@ export function attachInput(svg, app) {
       if (was.h.part) return app.finishMove();
       return;
     }
-    if (was.h.pin && !(was.h.part && app.library[was.h.part.type].pins.length === 1)) return app.startWire(was.h.pin);
+    if (was.h.pin && !(was.h.part && pinDefs(app.library[was.h.part.type], was.h.part.params).length === 1)) return app.startWire(was.h.pin);
     if (was.h.part) return app.select({ part: was.h.part.id });
     if (was.h.wire != null) return app.select({ wire: was.h.wire });
     app.select(null);

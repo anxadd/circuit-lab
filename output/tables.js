@@ -9,17 +9,23 @@ const n = (v, unit) => ({ n: v, unit });
 const R2 = Math.SQRT2;
 export const dB = (g) => (g > 0 ? 20 * Math.log10(g) : -Infinity);
 
-export function dcTables(res) {
+export function dcTables(res, traces = []) {
   const parts = Object.entries(res.parts).map(([id, r]) => {
-    const pins = r.pinV.length > 2;
-    return [id, pins ? n(r.pinV[0], 'V') : n(r.v, 'V'), n(r.i, 'A'), n(r.power, 'W')];
+    return [id, n(r.v, 'V'), n(r.i, 'A'), n(r.power, 'W')];
   });
   const nodes = Object.entries(res.nodes).filter(([k]) => k !== '0').map(([k, v]) => [k, n(v, 'V')]);
+  const more = traces.filter((t) => t.probe && !t.meter && res.parts[t.id]).map((t) => [t.name, n(readTrace(t, res.parts), t.unit)]);
   return [
     { title: 'Parts', heads: ['Part', 'Voltage', 'Current', 'Power'], csvHeads: ['Part', 'Voltage (V)', 'Current (A)', 'Power (W)'], rows: parts,
-      foot: 'Voltage is the first or + end minus the other. Current is positive going into that end. Negative power means the part supplies it.' },
+      foot: 'Voltage is the first or + end minus the other (collector minus emitter for a transistor). Current is positive going into that end. Negative power means the part supplies it.' },
     { title: 'Nodes', heads: ['Node', 'Voltage'], csvHeads: ['Node', 'Voltage (V)'], rows: nodes },
+    ...(more.length ? [{ title: 'Transistors and other parts with more pins', heads: ['Reading', 'Value'], csvHeads: ['Reading', 'Unit', 'Value'], unitBefore: true, rows: more }] : []),
   ];
+}
+
+export function varyTable(res, traces) {
+  return { heads: [res.label, ...traces.map((t) => t.name)], csvHeads: [`${res.label}${res.unit ? ` (${res.unit})` : ''}`, ...traces.map((t) => `${t.name} (${t.unit})`)],
+    rows: res.x.map((x, k) => [n(x, res.unit), ...traces.map((t) => n(readTrace(t, res.points[k].parts), t.unit))]) };
 }
 
 export function timeTable(res, traces) {

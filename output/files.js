@@ -9,7 +9,7 @@ const cell = (v) => {
 export function toCSV(tables) {
   return tables.map((t) => {
     const unitAt = t.csvHeads.indexOf('Unit');
-    const rows = t.rows.map((r) => (unitAt < 0 ? r : [...r.slice(0, unitAt), r[unitAt - 1].unit, ...r.slice(unitAt)]));
+    const rows = t.rows.map((r) => (unitAt < 0 ? r : [...r.slice(0, unitAt), (t.unitBefore ? r[unitAt] : r[unitAt - 1]).unit, ...r.slice(unitAt)]));
     return [t.csvHeads, ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
   }).join('\r\n\r\n') + '\r\n';
 }
