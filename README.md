@@ -7,7 +7,9 @@ It has two kinds of sheet:
 - **Circuits**: passive parts, transformers, sources, meters, diodes, Zeners, LEDs, transistors, MOSFETs, op-amps, a DC motor and sensors. Modes are DC, Time, Phasor, Sweep (frequency) and Vary (any setting, for curves).
 - **Logic**: gates, flip-flops, counter, multiplexer, 7-segment decoder and display. It runs live with a timing diagram, and makes truth tables.
 
-Both export CSV and PNG.
+Both export CSV and PNG. Circuits also export a lab report as a Word file: experiment number and name, circuit diagram with caption, resistor values, and a table of meter readings for the supply voltages you type.
+
+After a DC or Time run, dots move along the wires to show the solved currents, and wire colour shows voltage. There are two looks, blueprint and paper. Exports are always white.
 
 If a circuit has no single answer, the app says why instead of showing a number.
 

@@ -44,6 +44,7 @@ input, select { border: 1px solid #9DB8AB; background: #fff; border-radius: 4px;
 #palette button[aria-pressed=true] { background: var(--mint); border-color: var(--bottle); }
 
 #stage { grid-area: 2 / 2 / 4 / 3; position: relative; min-height: 0; min-width: 0; overflow: hidden; background: var(--paper) !important; }
+#sheet .minor { stroke: #E2EEE7; } #sheet .major { stroke: #C6DDD0; }
 #sheet { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #sheet.placing, #sheet.wiring { cursor: crosshair !important; }
 .selbox { fill: var(--mint); stroke: var(--bottle); stroke-width: 1.2; }
@@ -192,3 +193,50 @@ dialog p { margin: 8px 0; max-width: 65ch; }
   #results > header { padding: 6px; gap: 4px; } #results > header button { padding: 0 8px; }
 }
 @media (prefers-reduced-motion: no-preference) { button { transition: background-color .12s; } }
+
+#flow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* Title block, as on an engineering drawing */
+#plate { position: absolute; right: 12px; bottom: 12px; pointer-events: none; min-width: 176px; max-width: 46%; border: 1.5px solid var(--ink); outline: 1px solid var(--rule); outline-offset: 2px; background: color-mix(in srgb, var(--paper) 88%, transparent); font-size: 14px; }
+#plate div { padding: 3px 9px; border-top: 1px solid var(--rule); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#plate .name { border-top: 0; font-weight: 600; font-size: 15px; }
+#plate .scale { display: flex; align-items: center; gap: 8px; } #plate .scale i { flex: 1; height: 6px; min-width: 50px; border-radius: 3px; }
+#plate.small .name, #plate.small .say { display: none; } #plate.small .scale, #plate.small .clock { border-top: 0; } #plate.small:not(:has(.scale)) { visibility: hidden; }
+#plate .clock { font-weight: 600; min-width: 120px; }
+.preview table, .preview th, #view th { background: transparent; } #view th { background: var(--screen); }
+#view { background: var(--screen); }
+:root { --screen: #fff; --well: #fff; --go: var(--bottle); --go-ink: #fff; --hot: var(--red); }
+
+/* The blueprint look */
+.blue { color-scheme: dark;
+  --ink: #DCE9FF; --soft: #93B0DE; --paper: #0A2456; --desk: #071A40; --rule: #2A4A85; --rule-soft: #1A3566;
+  --bottle: #FFC247; --bottle-press: #FFD37A; --mint: #1B4387; --red: #FF8E7D; --red-wash: #47202F;
+  --screen: #06122E; --well: #0A2150; --go-ink: #1C1300; --hot: #FFC247;
+  --part: #0A2456; --part-on: #1C7A5B; --part-unknown: #3B5486; --lamp: #FFC247; --seg-on: #FF5A3C; --seg-off: #123063; --seg-unknown: #4F6796; }
+.blue body, .blue #app { background: #051433; }
+.blue #sheet .minor { stroke: #10306A; } .blue #sheet .major { stroke: #1E458D; }
+.blue #stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 42%, transparent 45%, rgba(3,10,30,.5)); }
+.blue .sym { stroke: #DCE9FF; } .blue #sheet .sym circle, .blue #sheet .sym rect { fill: #0A2456; } .blue #palette .sym circle, .blue #palette .sym rect { fill: #0A2150; }
+.blue .w { stroke: #DCE9FF; } .blue .j { fill: #DCE9FF; } .blue .loose { fill: #0A2456; stroke: #DCE9FF; }
+.blue #sheet text, .blue #palette text { fill: #DCE9FF; } .blue #sheet .val { fill: #A9C5F0; } .blue #sheet .halo { stroke: #0A2456; }
+.blue #sheet .read, .blue #sheet .node { fill: #FFC247; } .blue #sheet .read { filter: drop-shadow(0 0 5px rgba(255,178,46,.75)); }
+.blue .w.one { stroke: #3FD79B; filter: drop-shadow(0 0 4px rgba(63,215,155,.8)); } .blue .w.zero { stroke: #6F97D4; } .blue .w.unknown { stroke: #7488AE; }
+.blue #ink .lit { filter: blur(6px); opacity: .95; }
+.blue .lamp-on { filter: drop-shadow(0 0 9px #FFB72E); } .blue #sheet .lamp-on ~ text, .blue #sheet .lamp-on { color: #1C1300; }
+.blue .seg-on { filter: drop-shadow(0 0 5px #FF4A2A); }
+.blue .selbox { fill: rgba(80,160,255,.2); stroke: #7DB8FF; } .blue .selwire { stroke: rgba(125,184,255,.45); } .blue .badbox { fill: rgba(255,110,90,.2); stroke: #FF8E7D; }
+.blue button { background: var(--well); border-color: #2F528F; } .blue button:active { background: var(--mint); }
+.blue #palette button { border-color: #1E3D74; } .blue #palette button:hover { border-color: #6FA0E8; background: #0E2C68; }
+.blue #palette button[aria-pressed=true] { background: #1B4387; border-color: #FFC247; }
+.blue input, .blue select { background: var(--well); border-color: #35589A; } .blue #name { background: transparent; border-color: transparent; } .blue #name:focus { background: var(--well); color: var(--ink); }
+.blue #modes [aria-checked=true], .blue #views [aria-selected=true] { background: #DCE9FF; color: #071A40; border-color: #DCE9FF; }
+.blue #go, .blue .primary { background: var(--bottle); border-color: var(--bottle); color: var(--go-ink); } .blue #go { box-shadow: 0 0 20px rgba(255,186,60,.28); } .blue .primary:disabled { opacity: .4; }
+.blue #message { background: #0C2B66; border-color: #6FA0E8; } .blue #message.bad { background: #47202F; border-color: #FF8E7D; } .blue #message button { background: transparent; }
+.blue #inspector dd { color: #FFC247; }
+.blue #results { border-color: #6FA0E8; } .blue #tip { background: rgba(8,26,64,.95); }
+.blue #menu, .blue dialog { background: #0A2150; border-color: #6FA0E8; color: var(--ink); } .blue #menu button { background: none; } .blue #menu button:hover { background: #17407F; }
+.blue .list .pick { background: none; } .blue dialog::backdrop { background: rgba(2,8,26,.7); }
+.blue #toast { background: #DCE9FF; color: #071A40; } .blue #toast button { color: #071A40; background: transparent; border-color: #071A40; }
+.blue :focus-visible { outline-color: #FFC247; } .blue.keys #sheet:focus { outline-color: #FFC247; }
+.blue #top button { background: transparent; border-color: transparent; } .blue #top button:hover:not(:disabled) { background: #12336F; }
+.blue .bits .split { border-color: #6FA0E8; }
+@media (max-width: 760px), (max-height: 500px) { #plate { right: 7px; bottom: 7px; min-width: 0; font-size: 13px; } #plate div { padding: 2px 7px; } #plate .name { display: none; } #plate .scale { border-top: 0; } #plate .say { border-top: 1px solid var(--rule); } }

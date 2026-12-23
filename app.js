@@ -7,8 +7,10 @@ import { solveDC, solvePhasor, sweep, vary, timeRun } from './engine/index.js';
 import * as C from './engine/complex.js';
 import { emptyDoc, addPart, addWire, relocate, removePart, removeWire, rename, toNetlist, readDoc, History } from './editor/document.js';
 import { route } from './editor/router.js';
-import { UNIT, pinsOf, boxDef, key } from './editor/geometry.js';
+import { UNIT, pinsOf, boxOf, boxDef, key } from './editor/geometry.js';
 import { sheet, symbol, bounds, sheetImage, SHEET_CSS } from './editor/view.js';
+import { Flow, voltageColour } from './editor/flow.js';
+import { setScreen } from './output/theme.js';
 import { attachInput } from './editor/input.js';
 import { EXAMPLES } from './editor/examples.js';
 import * as store from './editor/storage.js';
@@ -31,13 +33,16 @@ const app = {
 
   // ---- drawing and view ----
   refresh() {
-    const doc = this.dragDoc || this.doc, dc = this.result?.kind === 'dc';
+    const doc = this.dragDoc || this.doc, dc = this.result?.kind === 'dc', now = !this.dragDoc && this.present();
     $('ink').innerHTML = sheet(doc, LIBRARY, {
       selected: this.selected, bad: this.bad, ghost: this.ghost, draft: this.draft, target: this.target,
-      readings: this.readings(), nodeAt: this.nodeAt, results: dc ? this.result.parts : null,
+      readings: this.readings(), nodeAt: this.nodeAt, results: now ? now.parts : null,
+      wireColour: now ? (w) => voltageColour(now.nodes[this.nodeAt(...w[0])] || 0, now.volts, this.blueprint) : null,
       ...this.logicLook(),
       nodes: dc ? Object.fromEntries(Object.entries(this.result.nodes).map(([n, v]) => [n, `${n}  ${format(v, 'V')}`])) : null,
     });
+    if (now) this.flow.show(doc, LIBRARY, now.parts, now.amps); else this.flow.hide();
+    this.plate(now);
     svg.classList.toggle('placing', !!this.armed); svg.classList.toggle('wiring', !!this.wireFrom);
   },
   // How a running logic circuit looks: parts with their values, wires by level.
@@ -46,8 +51,84 @@ const app = {
     const at = new Map(this.sim.nets.map((n) => [n.name, n.value]));
     return { live: this.sim.state(), level: (w) => { const v = at.get(this.nodeAt(...w[0])); return v === 1 ? 'one' : v === 0 ? 'zero' : 'unknown'; } };
   },
-  readings() {
+  // What the circuit is doing right now: the DC answer, or one moment of a
+  // Time run. `volts` and `amps` are the largest in the result, for scaling.
+  present() {
     const r = this.result;
+    if (!r || (r.kind !== 'dc' && !(r.kind === 'time' && this.moment))) return null;
+    if (this.sized !== r) {
+      this.sized = r; const big = (m, v) => (Array.isArray(v) ? v.reduce(big, m) : Math.max(m, Math.abs(v) || 0));
+      this.volts = Object.values(r.nodes).reduce(big, 0); this.amps = Object.values(r.parts).reduce((m, p) => big(m, p.pinI), 0);
+    }
+    return { ...(r.kind === 'dc' ? r : this.moment), volts: this.volts, amps: this.amps };
+  },
+  showMoment(t) {
+    const r = this.result;
+    if (r?.kind !== 'time') return;
+    let a = 0, b = r.t.length - 1;
+    while (b - a > 1) { const m = (a + b) >> 1; if (r.t[m] <= t) a = m; else b = m; }
+    const f = r.t[b] === r.t[a] ? 1 : (t - r.t[a]) / (r.t[b] - r.t[a]), at = (y) => (y ? y[a] + (y[b] - y[a]) * f : 0);
+    this.moment = { t, nodes: Object.fromEntries(Object.entries(r.nodes).map(([k, y]) => [k, at(y)])), parts: Object.fromEntries(Object.entries(r.parts).map(([k, p]) => [k, { v: at(p.v), i: at(p.i), pinV: p.pinV.map(at), pinI: p.pinI.map(at), extra: p.extra?.map(at), wired: p.wired }])) };
+    this.refresh();
+  },
+  // Plays the run over about 8 seconds, on the graph and the circuit together.
+  startReplay() {
+    const r = this.result; if (r?.kind !== 'time') return;
+    const end = r.t.at(-1), from = this.moment && this.moment.t < end * 0.98 ? this.moment.t / end : 0, job = (this.replay = { began: performance.now() - from * 8000, last: 0 });
+    const step = (now) => {
+      if (this.replay !== job) return;
+      const f = Math.max(0, now - job.began) / 8000;
+      if (now - job.last > 30) { job.last = now; const t = Math.min(1, f) * end; this.showMoment(t); this.panel.mark(t); }
+      if (f >= 1) return this.pauseReplay();
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step); this.replayLabel();
+  },
+  pauseReplay() { this.replay = null; this.replayLabel(); },
+  replayLabel() { const b = $('replay'); if (b) b.textContent = this.replay ? 'Pause' : 'Replay'; },
+
+  // The plate in the corner, like the title block on a real drawing. It says
+  // what the colours and dots mean.
+  plate(now) {
+    const p = $('plate'), name = this.doc.name, kind = this.logic ? 'Logic' : { dc: 'DC', time: 'Time', phasor: 'Phasor', sweep: 'Sweep', vary: 'Vary' }[this.doc.run.mode];
+    const rows = [['name', name]];
+    if (now) {
+      const lo = Math.min(0, ...Object.values(this.result.nodes).flatMap((y) => (Array.isArray(y) ? [Math.min(...y.filter((_, k) => k % 7 === 0))] : [y])));
+      rows.push(['scale', `linear-gradient(90deg, ${[lo < -1e-6 * now.volts ? -now.volts : 0, 0, now.volts].map((v) => voltageColour(v, now.volts, this.blueprint)).join(',')})`, lo < -1e-6 * now.volts ? `−${format(now.volts, 'V', 3)}` : '0 V', format(now.volts, 'V', 3)]);
+      rows.push(['say', `Fastest dots: ${format(now.amps, 'A', 3)}`]);
+      if (this.moment) rows.push(['clock', `t = ${format(this.moment.t, 's', 4)}`]);
+    } else rows.push(['say', `${kind} drawing, ${this.doc.parts.length} parts`]);
+    const text = JSON.stringify(rows); if (p.dataset.text === text) return; p.dataset.text = text;
+    p.replaceChildren(...rows.map(([k, a, b, c]) => { const d = el('div', { className: k }); if (k === 'scale') { const bar = el('i'); bar.style.background = a; d.append(b, bar, c); } else d.textContent = a; return d; }));
+    this.placePlate();
+  },
+  // Keep the plate off the circuit: use the emptiest corner, and shrink to one
+  // line if every corner is busy.
+  placePlate() {
+    const p = $('plate'), r = svg.getBoundingClientRect(), v = this.view;
+    if (!r.width) return;
+    const boxes = this.doc.parts.map((q) => { const b = boxOf(q, LIBRARY[q.type]), tall = b[3] - b[1] > b[2] - b[0]; return [b[0] - 0.3, b[1] - 1, b[2] + (tall ? 3 : 0.3), b[3] + 1]; });
+    for (const w of this.doc.wires) for (let k = 1; k < w.length; k++) boxes.push([Math.min(w[k - 1][0], w[k][0]) - 0.3, Math.min(w[k - 1][1], w[k][1]) - 0.3, Math.max(w[k - 1][0], w[k][0]) + 0.3, Math.max(w[k - 1][1], w[k][1]) + 0.3]);
+    const px = boxes.map(([a, b, c, d]) => [(a * UNIT - v.x) * v.k, (b * UNIT - v.y) * v.k, (c * UNIT - v.x) * v.k, (d * UNIT - v.y) * v.k]);
+    const covers = (x, y, w, h) => px.reduce((s, [a, b, c, d]) => s + Math.max(0, Math.min(x + w, c) - Math.max(x, a)) * Math.max(0, Math.min(y + h, d) - Math.max(y, b)), 0);
+    const m = innerWidth <= 760 || innerHeight <= 500 ? 7 : 12;
+    for (const small of [false, true]) {
+      p.classList.toggle('small', small);
+      const w = p.offsetWidth, h = p.offsetHeight, at = [['right', 'bottom', r.width - w - m, r.height - h - m], ['left', 'bottom', m, r.height - h - m], ['right', 'top', r.width - w - m, m], ['left', 'top', m, m]].map((c) => [covers(c[2], c[3], w, h), ...c]).sort((a, b) => a[0] - b[0])[0];
+      for (const s of ['left', 'right', 'top', 'bottom']) p.style[s] = s === at[1] || s === at[2] ? `${m}px` : 'auto';
+      if (at[0] < 1) return;
+    }
+  },
+  look(blueprint) {
+    this.blueprint = blueprint; setScreen(blueprint);
+    document.documentElement.classList.toggle('blue', blueprint);
+    document.querySelector('meta[name=theme-color]').content = blueprint ? '#051433' : '#0F4A3C';
+    try { localStorage.setItem('circuit-lab.look', blueprint ? 'blueprint' : 'paper'); } catch { /* only a preference */ }
+    if (this.history) { this.refresh(); if (this.result) this.panel.render(); }
+  },
+
+  readings() {
+    const r = this.result?.kind === 'time' && this.moment ? { kind: 'dc', parts: this.moment.parts } : this.result;
     if (!r || (r.kind !== 'dc' && r.kind !== 'phasor')) return null;
     const out = {};
     for (const t of traceList(this.doc, LIBRARY)) {
@@ -68,6 +149,7 @@ const app = {
     svg.setAttribute('viewBox', `${v.x} ${v.y} ${w / v.k} ${h / v.k}`);
     const p = $('paper'), x = Math.floor(v.x / 100) * 100 - 100, y = Math.floor(v.y / 100) * 100 - 100;
     for (const [a, b] of [['x', x], ['y', y], ['width', w / v.k + 300], ['height', h / v.k + 300]]) p.setAttribute(a, b);
+    clearTimeout(this.plateTimer); this.plateTimer = setTimeout(() => this.placePlate(), 120);
   },
   fit() {
     const r = svg.getBoundingClientRect(), b = bounds(this.doc, LIBRARY);
@@ -110,11 +192,11 @@ const app = {
   },
 
   // ---- actions from the sheet ----
-  arm(type) {
-    if (this.armed?.type === type) return this.disarm();
-    const def = LIBRARY[type], rot = 0;
+  arm(type, from) {
+    if (!from && this.armed?.type === type) return this.disarm();
+    const def = LIBRARY[type], rot = from ? from.rot : 0;
     this.wireFrom = this.draft = null; this.selected = null;
-    this.armed = { type, rot, params: Object.fromEntries(def.params.map((s) => [s.key, s.default])) };
+    this.armed = { type, rot, params: from ? { ...from.params } : Object.fromEntries(def.params.map((s) => [s.key, s.default])) };
     this.message(`Tap the sheet to place the ${def.name.toLowerCase()}.`, 'hint'); this.palette(); this.update();
   },
   disarm() {
@@ -132,12 +214,12 @@ const app = {
     this.target = at; this.refresh();
   },
   place([x, y], again) {
-    const { type, rot } = this.armed, def = LIBRARY[type], pins = pinsOf({ x, y, rot }, def).map((p) => key(...p));
+    const { type, rot, params } = this.armed, def = LIBRARY[type], pins = pinsOf({ x, y, rot }, def).map((p) => key(...p));
     for (const p of this.doc.parts) {
       const other = pinsOf(p, LIBRARY[p.type]).map((q) => key(...q));
       if (pins.length > 1 && other.length === pins.length && pins.every((k) => other.includes(k))) return this.toast(`${p.id} is already there.`);
     }
-    const r = addPart(this.doc, LIBRARY, type, x, y, rot);
+    const r = addPart(this.doc, LIBRARY, type, x, y, rot, params);
     this.ghost = null;
     if (!again) { this.disarm(); this.selected = { part: r.id }; }
     this.commit(r.doc);
@@ -186,6 +268,7 @@ const app = {
     if (!next) return this.toast('No room to turn it here. Move it somewhere clearer first.');
     this.commit(next);
   },
+  duplicate() { const p = this.doc.parts.find((q) => q.id === this.selected?.part); if (p) this.arm(p.type, p); },
   remove() {
     if (!this.selected) return;
     const s = this.selected; this.selected = null;
@@ -260,13 +343,13 @@ const app = {
     $('app').className = `${s ? 'picked' : 'idle'}${this.result ? ' solved' : ''}`;
     const buttons = (turnable) => {
       const row = el('div', { className: 'actions' });
-      if (turnable) row.append(el('button', { textContent: 'Rotate', title: 'R', onclick: () => this.rotate() }));
+      if (turnable) row.append(el('button', { textContent: 'Rotate', title: 'R', onclick: () => this.rotate() }), el('button', { textContent: 'Copy', title: 'Ctrl+D', onclick: () => this.duplicate() }));
       row.append(el('button', { textContent: 'Delete', title: 'Delete', onclick: () => this.remove() }), el('button', { textContent: 'Done', onclick: () => this.select(null) }));
       return row;
     };
     const facts = (pairs) => { const dl = el('dl'); for (const [k, v] of pairs) dl.append(el('dt', { textContent: k }), el('dd', { textContent: v })); return dl; };
     if (!s) {
-      box.replaceChildren(el('ul', {}, ...['Pick a part, then tap the sheet to place it.', 'Drag from the end of a part to draw a wire. You can start or end on another wire too.', 'Drag a part to move it. Its wires follow.', 'Drop a part onto a wire to put it in series.', 'Keys: R rotates, Delete removes, Ctrl+Z undoes, Ctrl+Enter runs.', ...(this.logic ? ['Green wires are 1, dark wires are 0, dashed grey wires are unknown.'] : [])].map((t) => el('li', { textContent: t }))));
+      box.replaceChildren(el('ul', {}, ...['Pick a part, then tap the sheet to place it.', 'Drag from the end of a part to draw a wire. You can start or end on another wire too.', 'Drag a part to move it. Its wires follow.', 'Drop a part onto a wire to put it in series.', 'Keys: R rotates, Ctrl+D copies, Delete removes, Ctrl+Z undoes, Ctrl+Enter runs.', ...(this.logic ? ['Green wires are 1, dark wires are 0, dashed grey wires are unknown.'] : [])].map((t) => el('li', { textContent: t }))));
       return;
     }
     if (s.wire != null) {
@@ -381,6 +464,7 @@ const app = {
   clearResults(quiet) {
     if (this.sim) { clearInterval(this.timer); this.timer = null; this.sim = null; }
     if (this.bad.length || this.errorShown) { this.bad = []; this.errorShown = false; this.message(null); }
+    this.replay = null; this.moment = null;
     if (this.result) { this.result = null; this.panel.hide(); if (!quiet) this.update(); requestAnimationFrame(() => this.setView(this.view)); }
   },
   async run() {
@@ -412,6 +496,7 @@ const app = {
       this.result = res; this.selected = null;
       this.panel = this.logic ? this.logicPanel : this.circuitPanel;
       this.update(); this.panel.show(res); this.settle();
+      if (res.kind === 'time' && !matchMedia('(prefers-reduced-motion: reduce)').matches) { this.showMoment(0); setTimeout(() => this.result === res && !this.replay && this.startReplay(), 750); }
       if ((res.kind === 'dc' || res.kind === 'logic') && res.notes.length) this.message(res.notes.join(' '), 'note');
     } catch (e) {
       if (job.cancelled) return;
@@ -489,7 +574,7 @@ const app = {
     if (!open) return;
     const item = (t, f) => el('button', { textContent: t, role: 'menuitem', onclick: () => { this.menu(false); f(); } });
     m.replaceChildren(item('New circuit', () => this.leaving(() => { this.savedAs = null; this.load(emptyDoc()); })), item('New logic circuit', () => this.leaving(() => { this.savedAs = null; this.load(emptyDoc('logic')); })), item('Save as file', () => download(`${safeName(this.doc.name)}.json`, new Blob([JSON.stringify(this.doc)], { type: 'application/json' }))),
-      ...(this.logic ? [] : [item('Lab report (.docx)', () => openReport(this))]), item('Save circuit image', () => this.saveCircuitImage()), item('What the app can and can’t do', () => this.about()), item('Run the accuracy tests', () => { location.href = 'tests/'; }));
+      ...(this.logic ? [] : [item('Lab report (.docx)', () => openReport(this))]), item('Save circuit image', () => this.saveCircuitImage()), item(this.blueprint ? 'Switch to the paper look' : 'Switch to the blueprint look', () => this.look(!this.blueprint)), item('What the app can and can’t do', () => this.about()), item('Run the accuracy tests', () => { location.href = 'tests/'; }));
     m.firstChild.focus();
   },
   about() {
@@ -497,6 +582,7 @@ const app = {
     this.dialog('What the app can and can’t do',
       h('DC'), p('Everything settled. Capacitors are open and inductors are plain wires.'),
       h('Time'), p('Voltages and currents as they change. “Starting values” begins from each capacitor’s and inductor’s own starting value, normally zero. “Already settled” begins from the DC answer.'),
+      h('Moving dots'), p('After a DC or Time run, dots follow the conventional current. Faster means more current, compared with the largest in the circuit. Where wires split, the share in each piece of wire assumes wire resistance goes with length. Wire colour shows voltage. Time runs replay slowed down, and motors turn slower than life.'),
       h('Phasor'), p('One frequency, steady state. Readings are RMS unless you switch to peak. Source amplitudes are always peak.'),
       h('Sweep'), p('Turns one source into a 1 V (or 1 A) sine and steps its frequency. The other sources are switched off.'),
       h('Vary'), p('Solves DC over and over while one setting changes. Use it for a diode or transistor curve.'),
@@ -510,6 +596,9 @@ const app = {
   },
 };
 
+app.flow = new Flow($('flow'), app);
+let look = null; try { look = localStorage.getItem('circuit-lab.look'); } catch { /* use the default */ }
+app.look(look !== 'paper');
 app.panel = app.circuitPanel = new Panel(app);
 app.logicPanel = new LogicPanel(app);
 attachInput(svg, app);
@@ -532,6 +621,7 @@ document.addEventListener('keydown', (e) => {
   if (cmd && k === 'z') app.step(e.shiftKey ? 'redo' : 'undo');
   else if (cmd && k === 'y') app.step('redo');
   else if (cmd && k === 's') app.save();
+  else if (cmd && k === 'd') app.duplicate();
   else if (cmd && e.key === 'Enter') app.run();
   else if (cmd) return;
   else if (k === 'r') app.rotate();

@@ -1,42 +1,43 @@
 // Results for logic circuits: the timing diagram, its table, and truth tables.
 import { signals, show } from '../logic/sim.js';
+import { PAPER, screen } from './theme.js';
 import { toCSV, download, safeName, canvasImage } from './files.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const INK = '#16264C', SOFT = '#52607F', GRID = '#E3EDE7', HIGH = '#0E8A5F', FONT = '"Barlow Semi Condensed", "Arial Narrow", sans-serif';
+const FONT = '"Barlow Semi Condensed", "Arial Narrow", sans-serif';
 const LANE = 34, LEFT = 84, MOST = 24;
 
 // Each step is one change: a clock edge or a switch. Steps are spaced evenly.
-export function drawTiming(ctx, w, h, { title, rows, lanes, first }) {
+export function drawTiming(ctx, w, h, { title, rows, lanes, first }, T = PAPER) {
   ctx.save();
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = T.bg; ctx.fillRect(0, 0, w, h);
   ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   let top = 6;
-  if (title) { ctx.fillStyle = INK; ctx.font = `600 17px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText(title, 14, 20); top = 38; }
+  if (title) { ctx.fillStyle = T.ink; ctx.font = `600 17px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText(title, 14, 20); top = 38; }
   const right = w - 12, dx = (right - LEFT) / Math.max(1, rows.length), bottom = top + lanes.length * LANE;
   const every = [1, 2, 5, 10, 20, 50].find((k) => k * dx >= 24) || 100;
   ctx.font = `400 13px ${FONT}`; ctx.textAlign = 'center'; ctx.lineWidth = 1;
   rows.forEach((_, k) => {
     const n = first + k;
     if (n % every) return;
-    ctx.strokeStyle = GRID; ctx.beginPath(); ctx.moveTo(LEFT + k * dx, top); ctx.lineTo(LEFT + k * dx, bottom); ctx.stroke();
-    ctx.fillStyle = SOFT; ctx.fillText(String(n), LEFT + k * dx, bottom + 11);
+    ctx.strokeStyle = T.grid; ctx.beginPath(); ctx.moveTo(LEFT + k * dx, top); ctx.lineTo(LEFT + k * dx, bottom); ctx.stroke();
+    ctx.fillStyle = T.soft; ctx.fillText(String(n), LEFT + k * dx, bottom + 11);
   });
-  ctx.fillStyle = INK; ctx.fillText('Step', (LEFT + right) / 2, bottom + 27);
+  ctx.fillStyle = T.ink; ctx.fillText('Step', (LEFT + right) / 2, bottom + 27);
   lanes.forEach((s, j) => {
     const hi = top + j * LANE + 8, lo = hi + 19;
-    ctx.textAlign = 'right'; ctx.fillStyle = INK; ctx.font = `500 14px ${FONT}`; ctx.fillText(s.name, LEFT - 9, (hi + lo) / 2, LEFT - 14);
+    ctx.textAlign = 'right'; ctx.fillStyle = T.ink; ctx.font = `500 14px ${FONT}`; ctx.fillText(s.name, LEFT - 9, (hi + lo) / 2, LEFT - 14);
     let prev;
     for (let k = 0; k < rows.length; k++) {
       const v = rows[k].values.get(s.node) ?? null, x = LEFT + k * dx, X = x + dx;
-      if (v == null) { ctx.fillStyle = '#D5DBDF'; ctx.fillRect(x, hi, dx + 0.5, lo - hi); }
+      if (v == null) { ctx.fillStyle = T.unknown; ctx.fillRect(x, hi, dx + 0.5, lo - hi); }
       else {
         const y = v ? hi : lo;
-        if (v) { ctx.fillStyle = 'rgba(14,138,95,.13)'; ctx.fillRect(x, hi, dx + 0.5, lo - hi); }
-        ctx.strokeStyle = v ? HIGH : INK; ctx.lineWidth = 2; ctx.beginPath();
+        if (v) { ctx.fillStyle = T.wash; ctx.fillRect(x, hi, dx + 0.5, lo - hi); }
+        ctx.strokeStyle = v ? T.high : T.ink; ctx.lineWidth = 2; ctx.shadowColor = T.high; ctx.shadowBlur = v ? T.glow : 0; ctx.beginPath();
         if (prev != null && prev !== v) { ctx.moveTo(x, prev ? hi : lo); ctx.lineTo(x, y); } else ctx.moveTo(x, y);
-        ctx.lineTo(X, y); ctx.stroke();
+        ctx.lineTo(X, y); ctx.stroke(); ctx.shadowBlur = 0;
       }
       prev = v;
     }
@@ -103,7 +104,7 @@ export class LogicPanel {
     if (!w || !h) return;
     c.width = Math.round(w * s); c.height = Math.round(h * s);
     const g = c.getContext('2d'); g.scale(s, s);
-    drawTiming(g, w, h, this.window(w));
+    drawTiming(g, w, h, this.window(w), screen());
   }
   async savePNG() {
     if (!this.on.length) return this.app.toast('Add a signal first.');

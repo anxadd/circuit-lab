@@ -6,6 +6,7 @@ import { toCSV, download, safeName, canvasImage } from './files.js';
 import { describeResponse } from '../engine/index.js';
 import * as C from '../engine/complex.js';
 import { format } from '../parts/units.js';
+import { screen, PAPER } from './theme.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -34,7 +35,8 @@ export class Panel {
   }
 
   show(res) {
-    this.res = res; $('results').hidden = false;
+    this.res = res; $('results').hidden = false; this.pinned = null;
+    this.fresh = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : performance.now();
     for (const b of $('views').children) b.onclick = () => { this.view = b.dataset.view; this.render(); };
     $('csv').onclick = () => this.saveCSV();
     $('png').onclick = () => this.savePNG();
@@ -55,7 +57,7 @@ export class Panel {
     const on = (this.on = this.active());
     for (const t of on) {
       const b = el('button', { title: `Remove ${t.name}`, onclick: () => { this.app.doc.traces[t.slot] = null; this.app.autosave(); this.render(); } }, el('i'), t.name);
-      b.firstChild.style.background = t.color;
+      b.firstChild.style.background = screen().trace(t.color);
       b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>');
       b.setAttribute('aria-label', `Remove ${t.name}`);
       $('traces').append(b);
@@ -70,6 +72,7 @@ export class Panel {
       this.inUnit = this.app.sourceUnit(res.source);
       if (on.some((t) => t.unit === this.inUnit)) $('traces').append(el('button', { textContent: this.app.doc.run.db ? 'Show as ratio' : 'Show in dB', onclick: () => { this.app.doc.run.db = !this.app.doc.run.db; this.app.autosave(); this.render(); } }));
     }
+    if (res.kind === 'time') $('traces').prepend(el('button', { id: 'replay', textContent: this.app.replay ? 'Pause' : 'Replay', onclick: () => (this.app.replay ? this.app.pauseReplay() : this.app.startReplay()) }));
     if (res.kind === 'phasor') $('traces').append(el('button', { textContent: this.app.doc.run.peak ? 'Show RMS' : 'Show peak', onclick: () => { this.app.doc.run.peak = !this.app.doc.run.peak; this.app.autosave(); this.app.refresh(); this.render(); } }));
 
     const peak = this.app.doc.run.peak;
@@ -128,7 +131,7 @@ export class Panel {
     const box = el('div', { className: `chart${this.spec_.panes.length > 1 ? ' two' : ''}` }, main, over, tip), under = el('div', { className: 'under' });
     main.setAttribute('role', 'img'); main.setAttribute('aria-label', `Graph of ${on.map((t) => t.name).join(', ')}. The Table view has the same numbers.`);
     $('view').append(box, under);
-    const move = (e) => { const r = box.getBoundingClientRect(); this.cursor(e.clientX - r.left, e.clientY - r.top); };
+    const move = (e) => { if (this.app.replay) this.app.pauseReplay(); const r = box.getBoundingClientRect(); this.cursor(e.clientX - r.left, e.clientY - r.top); };
     box.onpointerdown = move; box.onpointermove = move;
     box.onpointerleave = (e) => { if (e.pointerType === 'mouse') this.cursor(null); };
 
@@ -165,10 +168,10 @@ export class Panel {
     this.paint();
   }
 
-  draw(g, w, h, title) {
-    if (this.res.kind !== 'phasor') return drawChart(g, w, h, this.spec_, { title });
+  draw(g, w, h, title, theme = PAPER, reveal = 1) {
+    if (this.res.kind !== 'phasor') return drawChart(g, w, h, this.spec_, { title, theme, reveal });
     const items = this.on.map((t) => ({ name: t.name, unit: t.unit, color: t.color, value: readTrace(t, this.res.parts) })), both = new Set(items.map((i) => i.unit)).size > 1;
-    drawPhasors(g, w, h, items, { title: title && `${this.app.doc.name}, ${format(this.res.f, 'Hz', 6)}`, note: both ? 'Currents are dashed and have their own scale' : '' });
+    drawPhasors(g, w, h, items, { title: title && `${this.app.doc.name}, ${format(this.res.f, 'Hz', 6)}`, note: both ? 'Currents are dashed and have their own scale' : '', theme });
     return null;
   }
   paint() {
@@ -176,26 +179,36 @@ export class Panel {
     if (!w || !h) return;
     for (const c of [main, over]) if (c) { c.width = Math.round(w * s); c.height = Math.round(h * s); }
     const g = main.getContext('2d'); g.scale(s, s);
-    this.layout = this.draw(g, w, h, false);
-    if (this.chart.tip) this.cursor(null);
+    // A new result is drawn on from left to right, like a scope trace.
+    const t = this.fresh ? Math.min(1, (performance.now() - this.fresh) / 650) : 1;
+    this.layout = this.draw(g, w, h, false, screen(), 1 - (1 - t) ** 3);
+    if (t < 1) { cancelAnimationFrame(this.frame); this.frame = requestAnimationFrame(() => this.chart && this.paint()); } else this.fresh = 0;
+    if (this.chart.tip && this.pinned == null) this.cursor(null);
   }
-  cursor(x, y) {
+  // Puts the marker at a moment of a Time run, without the reading box.
+  mark(t) {
+    if (!this.chart?.over || !this.layout) return;
+    this.pinned = t; this.cursor(this.layout.px(t), 0, true);
+  }
+  cursor(x, y, quiet) {
     const { over, tip } = this.chart, L = this.layout, s = over.width / over.clientWidth, g = over.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, over.width, over.height); tip.hidden = true;
     if (x == null || !L || x < L.left - 8 || x > L.right + 8) return;
     let at = Math.max(L.spec.x.min, Math.min(L.spec.x.max, L.toX(x)));
     if (this.res.kind === 'sweep') at = this.res.fine.f.reduce((b, f) => (Math.abs(Math.log(f / at)) < Math.abs(Math.log(b / at)) ? f : b));
-    g.scale(s, s); g.strokeStyle = '#52607F'; g.lineWidth = 1;
+    g.scale(s, s); g.strokeStyle = screen().soft; g.lineWidth = 1;
     const px = L.px(at);
     tip.replaceChildren(el('span', { className: 'x', textContent: format(at, L.spec.x.unit, 5) }));
     for (const { t, b, py, pane } of L.panes) {
       g.beginPath(); g.moveTo(px, t); g.lineTo(px, b); g.stroke();
       for (const q of pane.series) {
-        const v = interp(q.x, q.y, at), i = el('i'); i.style.background = q.color;
+        const v = interp(q.x, q.y, at), i = el('i'); i.style.background = screen().trace(q.color);
         tip.append(i, `${q.name}${L.panes.length > 1 && pane.label === 'Phase' ? ' phase' : ''}`, el('b', { textContent: show(v, q.unit) }));
-        if (Number.isFinite(v)) { g.beginPath(); g.arc(px, py(v), 4.5, 0, 7); g.fillStyle = q.color; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.strokeStyle = '#52607F'; g.lineWidth = 1; }
+        if (Number.isFinite(v)) { g.beginPath(); g.arc(px, py(v), 4.5, 0, 7); g.fillStyle = screen().trace(q.color); g.fill(); g.strokeStyle = screen().ring; g.lineWidth = 2; g.stroke(); g.strokeStyle = screen().soft; g.lineWidth = 1; }
       }
     }
+    if (quiet) return;
+    if (this.res.kind === 'time') this.app.showMoment(at);
     tip.hidden = false;
     const W = over.clientWidth, H = over.clientHeight;
     tip.style.left = `${px + tip.offsetWidth + 14 > W ? Math.max(2, px - tip.offsetWidth - 12) : px + 12}px`;

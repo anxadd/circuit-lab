@@ -25,6 +25,7 @@ export default {
   draw: () => '<path d="M-40 0H-17M17 0H40"/><circle r="17"/>',
   glyph: 'M', marks: [{ x: -1.25, y: -0.6, t: '+' }],
   traces: [{ name: 'V', unit: 'V', p: 0, q: 1 }, { name: 'I', unit: 'A', current: 0 }, { name: 'speed', unit: 'rpm', extra: 0 }, { name: 'torque', unit: 'N·m', extra: 1 }],
+  rpm: (r) => r.extra[0],
   extras: (s, p) => [s.i(1) * RPM, s.i(0) * p.k],
   extrasAC: (s, p) => [C.mul(s.i(1), RPM), C.mul(s.i(0), p.k)],
   facts: (p, r) => [['Shaft', Math.abs(r.extra[0]) < 1e-6 ? 'stopped' : 'turning']],

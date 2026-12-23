@@ -8,6 +8,6 @@ export default {
   type: 'seven-segment', name: '7-segment display', prefix: 'DIS', group: 'Inputs and outputs', digital: true,
   ...base,
   params: [],
-  draw: (p, live) => base.draw(p) + Object.entries(SEG).map(([k, d]) => { const v = live ? live.pins[k] : 0; return `<path d="${d}" stroke-width="6" style="stroke:${v === 1 ? '#D5341B' : v === null ? '#A9B4BD' : '#E6ECE9'}"/>`; }).join(''),
+  draw: (p, live) => base.draw(p) + Object.entries(SEG).map(([k, d]) => { const v = live ? live.pins[k] : 0; return `<path d="${d}" stroke-width="6" ${v === 1 ? 'class="seg-on" ' : ''}style="stroke:${v === 1 ? 'var(--seg-on,#D5341B)' : v === null ? 'var(--seg-unknown,#A9B4BD)' : 'var(--seg-off,#E6ECE9)'}"/>`; }).join(''),
   evaluate: () => ({}),
 };

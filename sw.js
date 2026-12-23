@@ -2,7 +2,7 @@
 // The version and file list are written by `node tools/stamp.js`. Run that
 // after any change, or phones will keep the old copy.
 // stamp:start
-const VERSION = '1455ccd2db75';
+const VERSION = '19b798647520';
 const FILES = [
  "./",
  "tests/",
@@ -18,6 +18,7 @@ const FILES = [
  "assets/report/Lexend-regular.ttf",
  "editor/document.js",
  "editor/examples.js",
+ "editor/flow.js",
  "editor/geometry.js",
  "editor/input.js",
  "editor/router.js",
@@ -47,6 +48,7 @@ const FILES = [
  "output/report-dialog.js",
  "output/report.js",
  "output/tables.js",
+ "output/theme.js",
  "output/traces.js",
  "output/zip.js",
  "parts/ammeter.js",
@@ -111,6 +113,7 @@ const FILES = [
  "parts/zener.js",
  "tests/editor.test.js",
  "tests/engine.test.js",
+ "tests/flow.test.js",
  "tests/index.html",
  "tests/kit.js",
  "tests/report.test.js",

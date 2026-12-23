@@ -42,7 +42,7 @@ function labels(part, def, reading, value = def.label(part.params)) {
 // Light from an LED that is on
 function lit(def, part, result) {
   const g = result && def.glow?.(part.params, result);
-  return g && g.level > 0.03 ? `<circle r="${16 + 10 * g.level}" fill="${g.colour}" opacity="${(0.2 + 0.5 * g.level).toFixed(2)}"/>` : '';
+  return g && g.level > 0.03 ? `<circle class="lit" r="${16 + 10 * g.level}" fill="${g.colour}" opacity="${(0.2 + 0.5 * g.level).toFixed(2)}"/>` : '';
 }
 
 const line = (w) => `M${w.map((p) => `${p[0] * U} ${p[1] * U}`).join('L')}`;
@@ -60,7 +60,7 @@ export function sheet(doc, library, ui = {}) {
     out.push(`<rect class="${bad.has(p.id) ? 'badbox' : 'selbox'}" x="${a - 5}" y="${b - 5}" width="${c - a + 10}" height="${d - b + 10}" rx="5"/>`);
   }
   doc.wires.forEach((w, i) => { if (ui.selected?.wire === i) out.push(`<path class="selwire" d="${line(w)}"/>`); });
-  for (const w of doc.wires) out.push(`<path class="w${ui.level ? ` ${ui.level(w)}` : ''}" d="${line(w)}"/>`);
+  for (const w of doc.wires) out.push(`<path class="w${ui.level ? ` ${ui.level(w)}` : ''}"${ui.wireColour ? ` style="stroke:${ui.wireColour(w)}"` : ''} d="${line(w)}"/>`);
   for (const p of doc.parts) out.push(`<g transform="translate(${p.x * U} ${p.y * U})">${lit(library[p.type], p, ui.results?.[p.id])}${symbol(library[p.type], p.params, p.rot, ui.live?.[p.id])}</g>`);
   for (const [k, c] of count) {
     const [x, y] = k.split(',').map((v) => v * U);
@@ -78,7 +78,7 @@ export function sheet(doc, library, ui = {}) {
         if (len > (spot.get(n)?.len || 0)) spot.set(n, { len, flat, x: ((p[0] + q[0]) / 2) * U, y: ((p[1] + q[1]) / 2) * U });
       }
     }
-    for (const [n, s] of spot) if (ui.nodes[n]) out.push(`<text class="halo node" x="${s.x + (s.flat ? 0 : 6)}" y="${s.y + (s.flat ? 16 : 4)}" ${s.flat ? 'text-anchor="middle"' : ''}>${esc(ui.nodes[n])}</text>`);
+    for (const [n, s] of spot) if (ui.nodes[n]) out.push(`<text class="halo node" x="${s.x + (s.flat ? 0 : 11)}" y="${s.y + (s.flat ? 21 : 4)}" ${s.flat ? 'text-anchor="middle"' : ''}>${esc(ui.nodes[n])}</text>`);
   }
   if (ui.draft) out.push(`<path class="${ui.draft.ok ? 'draft' : 'draft no'}" d="${line(ui.draft.pts)}"/>`);
   if (ui.target) out.push(`<circle class="target" cx="${ui.target[0] * U}" cy="${ui.target[1] * U}" r="9"/>`);
