@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Circuit Lab</title>
 <meta name="description" content="A 3D electronics bench: breadboard, real instruments and parts that can burn out. Works offline.">
-<meta name="theme-color" content="#071433">
+<meta name="theme-color" content="#141413">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -13,6 +13,7 @@
 <!-- preload:start -->
 <link rel="modulepreload" href="bench/app.js">
 <link rel="modulepreload" href="bench/board.js">
+<link rel="modulepreload" href="bench/chips.js">
 <link rel="modulepreload" href="bench/electric.js">
 <link rel="modulepreload" href="bench/examples.js">
 <link rel="modulepreload" href="bench/keep.js">
@@ -20,26 +21,57 @@
 <link rel="modulepreload" href="bench/model.js">
 <link rel="modulepreload" href="bench/panel.js">
 <link rel="modulepreload" href="bench/parts/battery-9v.js">
+<link rel="modulepreload" href="bench/parts/buzzer.js">
 <link rel="modulepreload" href="bench/parts/capacitor-ceramic.js">
 <link rel="modulepreload" href="bench/parts/capacitor-electrolytic.js">
+<link rel="modulepreload" href="bench/parts/chips/cd4511.js">
+<link rel="modulepreload" href="bench/parts/chips/dip.js">
+<link rel="modulepreload" href="bench/parts/chips/hc00.js">
+<link rel="modulepreload" href="bench/parts/chips/hc02.js">
+<link rel="modulepreload" href="bench/parts/chips/hc04.js">
+<link rel="modulepreload" href="bench/parts/chips/hc08.js">
+<link rel="modulepreload" href="bench/parts/chips/hc112.js">
+<link rel="modulepreload" href="bench/parts/chips/hc138.js">
+<link rel="modulepreload" href="bench/parts/chips/hc153.js">
+<link rel="modulepreload" href="bench/parts/chips/hc161.js">
+<link rel="modulepreload" href="bench/parts/chips/hc32.js">
+<link rel="modulepreload" href="bench/parts/chips/hc74.js">
+<link rel="modulepreload" href="bench/parts/chips/hc86.js">
+<link rel="modulepreload" href="bench/parts/chips/lm358.js">
+<link rel="modulepreload" href="bench/parts/chips/lm741.js">
+<link rel="modulepreload" href="bench/parts/chips/ne555.js">
+<link rel="modulepreload" href="bench/parts/chips/op.js">
 <link rel="modulepreload" href="bench/parts/diode.js">
+<link rel="modulepreload" href="bench/parts/fuse.js">
 <link rel="modulepreload" href="bench/parts/generator.js">
 <link rel="modulepreload" href="bench/parts/index.js">
 <link rel="modulepreload" href="bench/parts/inductor.js">
 <link rel="modulepreload" href="bench/parts/led.js">
+<link rel="modulepreload" href="bench/parts/mosfet.js">
 <link rel="modulepreload" href="bench/parts/motor.js">
 <link rel="modulepreload" href="bench/parts/multimeter.js">
 <link rel="modulepreload" href="bench/parts/oscilloscope.js">
 <link rel="modulepreload" href="bench/parts/panel-meter.js">
+<link rel="modulepreload" href="bench/parts/photoresistor.js">
 <link rel="modulepreload" href="bench/parts/potentiometer.js">
 <link rel="modulepreload" href="bench/parts/push-button.js">
+<link rel="modulepreload" href="bench/parts/regulator.js">
+<link rel="modulepreload" href="bench/parts/relay.js">
 <link rel="modulepreload" href="bench/parts/resistor.js">
+<link rel="modulepreload" href="bench/parts/rgb-led.js">
+<link rel="modulepreload" href="bench/parts/seven-segment.js">
 <link rel="modulepreload" href="bench/parts/slide-switch.js">
 <link rel="modulepreload" href="bench/parts/supply.js">
+<link rel="modulepreload" href="bench/parts/temperature-resistor.js">
+<link rel="modulepreload" href="bench/parts/to220.js">
 <link rel="modulepreload" href="bench/parts/transistor.js">
 <link rel="modulepreload" href="bench/parts/zener.js">
 <link rel="modulepreload" href="bench/runner.js">
+<link rel="modulepreload" href="bench/schematic.js">
 <link rel="modulepreload" href="bench/stage.js">
+<link rel="modulepreload" href="editor/document.js">
+<link rel="modulepreload" href="editor/geometry.js">
+<link rel="modulepreload" href="editor/router.js">
 <link rel="modulepreload" href="engine/ac-stamper.js">
 <link rel="modulepreload" href="engine/checks.js">
 <link rel="modulepreload" href="engine/circuit.js">
@@ -144,13 +176,15 @@
 <canvas id="view" tabindex="0" aria-label="3D bench. Drag to look around, scroll or pinch to zoom."></canvas>
 
 <header id="top">
-  <button id="files" aria-haspopup="menu" aria-expanded="false">Open</button>
+  <button id="files" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Open</button>
   <input id="name" aria-label="Name of this bench" maxlength="60" spellcheck="false" autocomplete="off">
-  <button id="undo" class="icon" aria-label="Undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
-  <button id="redo" class="icon" aria-label="Redo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="M16 5l4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h3"/></svg></button>
-  <button id="save">Save</button>
-  <button id="share">Share</button>
-  <a id="blueprint" href="blueprint.html">Blueprint</a>
+  <div class="set">
+    <button id="undo" class="icon" aria-label="Undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
+    <button id="redo" class="icon" aria-label="Redo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5l4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h3"/></svg></button>
+  </div>
+  <div class="set">
+    <button id="save">Save</button><button id="share">Share</button><button id="draw">Schematic</button><a id="blueprint" href="blueprint.html">Blueprint</a>
+  </div>
 </header>
 
 <nav id="parts" aria-label="Parts">
@@ -159,14 +193,15 @@
 </nav>
 
 <div id="dock" role="toolbar" aria-label="Bench tools">
-  <button id="partsBtn" aria-expanded="false">Parts</button>
-  <button id="wire" aria-pressed="false" title="Wire (W)"><i id="swatch"></i>Wire</button>
-  <button id="play" title="Pause or run (Space)">Pause</button>
+  <button id="partsBtn" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg><span>Parts</span></button>
+  <button id="wire" aria-pressed="false" title="Wire (W)"><i id="swatch"></i><span>Wire</span></button>
+  <button id="play" title="Pause or run (Space)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><span>Pause</span></button>
   <select id="speed" aria-label="Simulation speed"><option value="0.001">1000× slower</option><option value="0.01">100× slower</option><option value="0.1">10× slower</option><option value="1" selected>Real time</option><option value="10">10× faster</option></select>
-  <button id="current" aria-pressed="false" title="Show current (C)">Current</button>
-  <button id="xray" aria-pressed="false" title="See the strips inside the board (X)">X-ray</button>
-  <button id="dark" aria-pressed="false" title="Lights off (L)">Lights off</button>
-  <button id="home" title="See everything (H)">Fit view</button>
+  <hr>
+  <button id="current" aria-pressed="false" title="Show current (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h11M11 7l5 5-5 5M20 6v12"/></svg><span>Current</span></button>
+  <button id="xray" aria-pressed="false" title="See the strips inside the board (X)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9v6M12 9v6M16 9v6"/></svg><span>X-ray</span></button>
+  <button id="dark" aria-pressed="false" title="Lights off (L)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 14l-3-8h14l-3 8zM12 14v5M8 20h8"/></svg><span>Lights off</span></button>
+  <button id="home" title="See everything (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Fit view</span></button>
 </div>
 <div id="colours" role="radiogroup" aria-label="Wire colour" hidden></div>
 

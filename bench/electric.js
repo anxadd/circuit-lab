@@ -2,6 +2,7 @@
 // ones: the supply has a current limit and batteries sag, so shorting one gives
 // a big current instead of an impossible one.
 import { LIBRARY } from '../parts/index.js';
+import { LIST } from './parts/index.js';
 import { neg } from '../engine/complex.js';
 
 // Bench supply: holds its voltage until the current reaches the limit, then
@@ -23,4 +24,5 @@ const supply = {
   stampAC(s) { s.branch(0, 0, 1); if (s.memory.cc) s.equation(0, [], [[0, 1]], 0); else s.equation(0, [[0, 1, 1]], [[0, -RS]], 0); },
   currentsAC: (s) => [s.i(), neg(s.i())],
 };
-export const BENCH_LIBRARY = { ...LIBRARY, 'bench-supply': supply };
+// Parts that bring their own electrical model carry it as `engine`.
+export const BENCH_LIBRARY = { ...LIBRARY, 'bench-supply': supply, ...Object.fromEntries(LIST.filter((p) => p.engine).map((p) => [p.engine.type, p.engine])) };

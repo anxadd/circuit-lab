@@ -8,6 +8,7 @@ import { Panel, el, COLOURS } from './panel.js';
 import { EXAMPLES } from './examples.js';
 import { format } from '../parts/units.js';
 import { download, safeName, toCSV } from '../output/files.js';
+import { toSchematic } from './schematic.js';
 import * as Keep from './keep.js';
 import * as M from './model.js';
 import { Vector3 as V3 } from '../vendor/three.js';
@@ -116,9 +117,10 @@ function hover(x, y) {
   if (tool?.kind === 'place') return aimPart(x, y); const h = tool ? null : stage.under(x, y), p = !h || h.board ? stage.socket(x, y, false) : null;
   if (tool?.kind === 'wire' && tool.from) { const g = p || stage.spot(x, y); if (g && !M.same(g, tool.from)) { stage.draft(app.doc, tool.from, g, colour); stage.rings([tool.from, ...(p ? [p] : [])].map((q) => M.where(app.doc, q, PARTS))); } return; }
   view.style.cursor = tool ? 'crosshair' : h?.control ? 'pointer' : h && (!h.board || h.handle) ? 'grab' : p ? 'crosshair' : '';
-  if (p) { const v = runner.volts(p), strip = M.isHole(p) ? M.holeInfo(app.doc, p) : null; if (hovered !== p) { hovered = p; stage.rings(strip ? stage.stripHoles(strip) : [M.where(app.doc, p, PARTS)]); } say(x, y, `${strip ? holeName(p) : pinName(p)}${v == null ? '' : `: ${format(Math.abs(v) < 1e-9 ? 0 : v, 'V', 3)}`}`); }
+  if (p) { const v = runner.volts(p), strip = M.isHole(p) ? M.holeInfo(app.doc, p) : null; if (hovered !== p) { hovered = p; stage.rings(strip ? stage.stripHoles(strip) : [M.where(app.doc, p, PARTS)]); } const leg = strip && legAt(p); say(x, y, `${leg || (strip ? holeName(p) : pinName(p))}${v == null ? '' : `: ${format(Math.abs(v) < 1e-9 ? 0 : v, 'V', 3)}`}`); }
   else { if (hovered) { hovered = ''; stage.rings([]); } if (h && !h.board && !h.control) { const q = M.find(app.doc, h.id); say(x, y, q ? `${q.id}${PARTS[q.type].label(q.params, q) ? `, ${PARTS[q.type].label(q.params, q)}` : ''}` : 'Wire'); } else $('tip').hidden = true; }
 }
+const legAt = (p) => { for (const q of app.doc.items) { const d = PARTS[q.type], k = d.pins && !d.post ? M.legs(app.doc, q, PARTS).indexOf(p) : -1; if (k >= 0) return `${q.id} ${d.pins(q.params)[k].name}`; } return null; };
 const holeName = (p) => { const n = p.split('/')[1]; return /^[+-]/.test(n) ? `${n[0] === '+' ? '+' : '−'} rail` : `Hole ${n}`; }, pinName = (p) => { const [i, k] = p.split(':'), q = M.find(app.doc, i), d = PARTS[q.type]; return `${i} ${d.bendy ? d.ends?.[k] || 'leg' : d.pins(q.params)[k].name}`; };
 function say(x, y, t) { const n = $('tip'); n.textContent = t; n.hidden = false; n.style.left = `${Math.min(innerWidth - n.offsetWidth - 8, x + 14)}px`; n.style.top = `${Math.max(8, y - 38)}px`; }
 
@@ -128,16 +130,24 @@ let toastT; function toast(t) { $('toast').textContent = t; $('toast').hidden = 
 app.toast = toast;
 let audio; function sound(kind) { try { audio ||= new AudioContext(); const n = audio.createBuffer(1, audio.sampleRate * 0.3, audio.sampleRate), d = n.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * Math.exp(-k / (audio.sampleRate * (kind === 'fuse' ? 0.012 : 0.05))); const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(); f.type = 'lowpass'; f.frequency.value = kind === 'fuse' ? 5000 : 1100; g.gain.value = 0.5; s.buffer = n; s.connect(f).connect(g).connect(audio.destination); s.start(); } catch { /* sound is optional */ } }
 
+// Buzzers really beep and relays click. Browsers only allow sound after a tap.
+let beep = null; const clicked = {};
+function noises() {
+  let t = null; for (const q of app.doc.items) { const d = PARTS[q.type]; if (d.tone && runner.sim && !runner.paused) { const n = d.tone(q, runner.results); if (n && (!t || n.level > t.level)) t = n; } if (d.click && runner.sim) { const on = d.click(null, runner.results, q); if (clicked[q.id] !== undefined && clicked[q.id] !== on) sound('fuse'); clicked[q.id] = on; } }
+  if (!t && !beep) return; try { if (t && !beep && navigator.userActivation?.hasBeenActive !== false) { audio ||= new AudioContext(); const o = audio.createOscillator(), g = audio.createGain(); o.type = 'square'; o.frequency.value = t.f; g.gain.value = 0; o.connect(g).connect(audio.destination); o.start(); beep = { o, g }; } if (beep) beep.g.gain.setTargetAtTime(t && !document.hidden ? t.level * 0.05 : 0, audio.currentTime, 0.01); } catch { /* sound is optional */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && beep) beep.g.gain.value = 0; });
+
 // ---- bars ----
 const swatch = () => { $('swatch').style.background = colour; for (const b of $('colours').children) b.setAttribute('aria-checked', b.dataset.c === colour); };
 $('colours').append(...COLOURS.map(([c, n]) => { const b = el('button', { title: n, ariaLabel: n, onclick: () => { colour = c; swatch(); } }); b.setAttribute('role', 'radio'); b.dataset.c = c; b.style.background = c; return b; })); swatch();
 const toggle = (id, key) => { $(id).onclick = () => { stage.show[key] = !stage.show[key]; stage.dirty = true; $(id).setAttribute('aria-pressed', stage.show[key]); }; }; toggle('current', 'current'); toggle('xray', 'xray'); toggle('dark', 'dark');
 $('wire').onclick = wireTool; let near = false; const fit = (now) => { near = small.matches && innerHeight > innerWidth && !near; stage.frameAll(now, inset(), near ? M.boards(app.doc).slice(0, 1).map((b) => b.id) : null); }; $('home').onclick = () => fit(false); $('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past);
-$('play').onclick = () => { runner.paused = !runner.paused; $('play').textContent = runner.paused ? 'Run' : 'Pause'; $('play').setAttribute('aria-pressed', runner.paused); };
+$('play').onclick = () => { runner.paused = !runner.paused; $('play').querySelector('span').textContent = runner.paused ? 'Run' : 'Pause'; $('play').querySelector('path').setAttribute('d', runner.paused ? 'M8 5l11 7-11 7z' : 'M9 6v12M15 6v12'); $('play').setAttribute('aria-pressed', runner.paused); };
 $('speed').onchange = () => { runner.speed = runner.pace = Number($('speed').value); };
 $('partsBtn').onclick = () => { const on = body.classList.toggle('parts'); $('partsBtn').setAttribute('aria-expanded', on); };
 $('name').onchange = () => { const n = structuredClone(app.doc); n.name = $('name').value.trim() || 'My bench'; commit(n); }; $('name').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') $('name').blur(); };
-const inset = () => (!innerWidth || !innerHeight ? {} : small.matches ? { top: 60 / innerHeight, bottom: 70 / innerHeight } : { left: 236 / innerWidth, top: 66 / innerHeight, bottom: 78 / innerHeight, right: 20 / innerWidth });
+const inset = () => (!innerWidth || !innerHeight ? {} : small.matches ? { top: 60 / innerHeight, bottom: 70 / innerHeight } : { left: 236 / innerWidth, top: 70 / innerHeight, bottom: 78 / innerHeight, right: 20 / innerWidth });
 
 function tray() {
   const word = $('find').value.trim().toLowerCase(), hits = LIST.filter((p) => !word || `${p.name} ${p.about} ${p.group}`.toLowerCase().includes(word)), groups = [...new Set(hits.map((p) => p.group))];
@@ -155,7 +165,9 @@ function open(raw) { try { load(M.readBench(raw, PARTS)); } catch (e) { toast(e.
 $('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; let raw = null; try { raw = JSON.parse(await f.text()); } catch { /* open() explains */ } open(raw); };
 $('save').onclick = () => toast(Keep.save(app.doc) ? `Saved ${app.doc.name} in this browser.` : 'This browser won’t store it. Use Open, then Save to a file.');
 async function share() { try { const url = `${location.origin}${location.pathname}#b=${await Keep.pack(app.doc)}`; if (small.matches && navigator.share) await navigator.share({ title: app.doc.name, url }); else { await navigator.clipboard.writeText(url); toast('Link copied. The whole bench is inside it.'); } } catch (e) { if (e.name !== 'AbortError') toast('Couldn’t copy a link here. Use Open, then Save to a file.'); } }
-$('share').onclick = share;
+$('share').onclick = share; $('draw').onclick = () => {
+  try { const { doc, notes } = toSchematic(app.doc, PARTS, BENCH_LIBRARY, runner.results, (p) => runner.volts(p)); localStorage.setItem('circuit-lab.from-bench', JSON.stringify({ doc, notes })); location.href = 'blueprint.html'; } catch (e) { toast(e.name === 'QuotaExceededError' ? 'This browser’s storage is full, so the drawing couldn’t be passed on.' : e.message); }
+};
 function shot() { stage.rings([]); stage.dirty = true; stage.render(0); view.toBlob((b) => b && download(`${safeName(app.doc.name)}.png`, b)); }
 
 addEventListener('keydown', (e) => {
@@ -165,11 +177,11 @@ addEventListener('keydown', (e) => {
 });
 
 // ---- the loop ----
-let was = 0, slow = 0, frames = 0;
+let was = performance.now(), slow = 0, frames = 0;
 let blind = false; function resize() { if (!innerWidth || !innerHeight) { blind = true; return stage.size(800, 600); } stage.size(innerWidth, innerHeight); if (blind) { blind = false; near = false; fit(true); } } // some browsers start a tab with no size addEventListener('resize', resize);
 function frame(now) { // steps time on by hand in tests: lab.frame(ms)
-  const dt = Math.min(0.1, (now - was) / 1000 || 0.016); was = now; runner.tick(dt, small.matches ? 7 : 9); trouble(); stage.live(runner, dt); const drew = stage.render(dt); panel.tick(now / 1000);
-  if (drew && !app.still) { frames++; slow = slow * 0.95 + dt * 0.05; if (frames > 25 && slow > 0.034) { frames = 0; if (stage.fine) stage.fine = false; else if (stage.ratio > 1) stage.ratio = 1; else stage.plain(); resize(); } } // drop the glow, then the sharpness, if this device can't keep up
+  const dt = Math.max(0, Math.min(0.1, (now - was) / 1000 || 0.016)); was = now; runner.tick(dt, small.matches ? 7 : 9); trouble(); noises(); stage.live(runner, dt); const drew = stage.render(dt); panel.tick(now / 1000);
+  if (drew && !app.still) { frames++; slow = slow * 0.95 + dt * 0.05; if (frames > 25 && slow > 0.034) { frames = 0; if (stage.fine) stage.fine = false; else if (stage.ratio > 1.25) stage.ratio = 1.25; else stage.plain(); resize(); } } // drop the glow, then the sharpness, if this device can't keep up
 }
 app.where = (d, q) => M.where(d, q, PARTS); app.V = V3; app.frame = frame; app.commit = commit; app.load = load; app.pick = pick; app.examples = EXAMPLES;
 const loop = (t) => { try { if (!app.still) frame(t); } catch (e) { console.error(e); window.boot?.crash(e); return; } requestAnimationFrame(loop); };

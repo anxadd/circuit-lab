@@ -89,7 +89,7 @@ export function addItem(d, parts, type, x, z, rot = 0, params = {}) {
     if (!a || !b) return { error: 'Those rows are full.' };
     item.legs = [a, b];
   } else {
-    [item.x, item.z] = place(d, def, full, x, z, rot);
+    [item.x, item.z] = place(d, def, full, x, z, rot); settle(d, parts, item);
     if (def.leads) item.tips = def.leads.map((l) => { const [a, c] = spin(l.x, l.z, rot); return [item.x + a, item.z + c]; });
     const clash = blocked(d, parts, item);
     if (clash) return { error: clash };
@@ -103,6 +103,15 @@ function place(d, def, params, x, z, rot) {
   const p = def.pins(params)[0], [ox, oz] = spin(p.x, p.z, rot), at = snap(d, x + ox, z + oz, 1.2);
   if (Array.isArray(at)) return [x, z];
   const w = where(d, at, {}); return [w[0] - ox, w[2] - oz];
+}
+// If the legs don't all fit where it was dropped, slide to the nearest spot where
+// they do. Chips then find the middle gap by themselves.
+function settle(d, parts, item) {
+  if (!parts[item.type].plugs || !boardAt(d, item.x, item.z)) return;
+  const t = taken(d, parts, item.id), rows = new Set(parts[item.type].pins(item.params).map((p) => p.z)).size > 1, // two rows of legs must not share strips
+    fits = (q) => { const l = legs(d, q, parts); return l.every((p) => isHole(p) && !t.has(p)) && (!rows || new Set(l.map((p) => strip(d, p))).size === l.length); }; if (fits(item)) return;
+  const tries = []; for (let dx = -2; dx <= 2; dx++) for (let dz = -6; dz <= 6; dz++) tries.push([dx, dz]); tries.sort((a, b) => Math.hypot(a[0] * 1.5, a[1]) - Math.hypot(b[0] * 1.5, b[1]));
+  for (const [dx, dz] of tries) { const q = { ...item, x: item.x + dx, z: item.z + dz }; if (fits(q)) { item.x = q.x; item.z = q.z; return; } }
 }
 function blocked(d, parts, item) {
   if (!parts[item.type].plugs) return null;
@@ -130,7 +139,7 @@ export function moveItem(d, parts, id, x, z, rot) {
     item.legs = [p, q]; item.rot = turn;
     return { doc: n };
   }
-  [item.x, item.z] = place(d, def, item.params, x, z, turn); item.rot = turn;
+  [item.x, item.z] = place(d, def, item.params, x, z, turn); item.rot = turn; settle(d, parts, item);
   const clash = blocked(n, parts, item);
   if (clash) return { error: clash };
   if (item.tips) { const was = find(d, id); item.tips = item.tips.map((t) => (Array.isArray(t) ? [t[0] + item.x - was.x, t[1] + item.z - was.z] : t)); }
@@ -207,7 +216,7 @@ export function toNetlist(d, parts, library, state = {}) {
   for (const p of live) if (p.zero != null && !zero.has(top(p.nodes[p.zero]))) zero.set(top(p.nodes[p.zero]), p.nodes[p.zero]);
   for (const n of isle.keys()) if (!zero.has(top(n))) zero.set(top(n), n);
   const ties = new Set(zero.values()), name = (n) => (ties.has(n) ? '0' : n);
-  return { parts: [...(live.length ? [{ id: 'GND', type: 'ground', params: {}, nodes: ['0'] }] : []), ...live.map((p) => ({ id: p.id, type: p.type, params: p.params, nodes: p.nodes.map(name) }))], nodeOf: (p) => { const s = strip(d, p); if (!s || !up.has(s)) return null; let n = root(s); while (twin.has(n)) n = twin.get(n); return name(n); } };
+  return { parts: [...(live.length ? [{ id: 'GND', type: 'ground', params: {}, nodes: ['0'] }] : []), ...live.map((p) => ({ id: p.id, type: p.type, params: p.params, nodes: p.nodes.map(name) }))], raw: (p) => root(strip(d, p) || `pin ${p}`), nodeOf: (p) => { const s = strip(d, p); if (!s || !up.has(s)) return null; let n = root(s); while (twin.has(n)) n = twin.get(n); return name(n); } };
 }
 
 // Current along each wire, from its `a` end to its `b` end. The engine treats

@@ -25,7 +25,7 @@ Then open http://localhost:8000. Opening `index.html` directly won't work, becau
 
     npm test
 
-They also run in the browser at `/tests/`. Expected values come from formulas, hand working, published tables, and ngspice. The ngspice answers are saved in `tests/spice-reference.js`; with ngspice installed, `node tools/spice.js` recreates them.
+Chips are checked against their truth tables, and drawings made from the bench against 200 random circuits. They also run in the browser at `/tests/`. Expected values come from formulas, hand working, published tables, and ngspice. The ngspice answers are saved in `tests/spice-reference.js`; with ngspice installed, `node tools/spice.js` recreates them.
 
 ## After any change
 
@@ -69,7 +69,9 @@ A bench part goes in `bench/parts/`. It has `pins` (or `bendy` legs), `circuit()
 
 ## Not covered
 
-- The bench has no chips yet, and it can't be turned into a blueprint drawing.
+- Bench chips: a floating input reads low, where a real one would pick up noise. All chips share one switching delay, and flip-flops start at 0.
+- A bench with logic chips, a 555, a relay or a regulator can't be turned into a schematic, because the blueprint editor has no symbols for them.
+- The relay's coil has no inductance, so it makes no spike when switched off.
 - Burn-out limits are typical datasheet ratings and the time taken is a guess. Damaged parts always fail open.
 - 3D speed has not been measured on a real phone or graphics card.
 - Semiconductors have no capacitance or switching delay, stay at 27 °C and never fail.

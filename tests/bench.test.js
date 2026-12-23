@@ -80,3 +80,4 @@ test(G, 'Wire currents add up at every strip and terminal', () => {
   for (const e of EXAMPLES) { const d = e.build(), r = new Runner(PARTS, LIB); r.update(d); r.tick(0.05, 1e9); const w = r.wires(); ok(Object.values(w).some((i) => Math.abs(i) > 1e-5), `${e.name}: nothing flows`);
     for (const x of d.wires) for (const [p, s] of [[x.a, 1], [x.b, -1]]) { if (!M.isPin(p)) continue; const [q] = p.split(':'), others = d.wires.filter((y) => y !== x && (y.a === p || y.b === p)); if (!others.length && q === 'PS1') near(w[x.id] * s * (p === 'PS1:0' ? 1 : -1), -r.results.PS1.i, 1e-6, `${e.name} ${x.id}`); } }
 });
+test(G, 'A chip dropped anywhere near the middle finds the gap, pin 1 and all', () => { const d = M.newBench(); for (const z of [-4, -2, 0, 1.4, 3]) { const r = id(M.addItem(d, PARTS, 'hc08', 0.3, z)), l = M.legs(r.doc, M.find(r.doc, r.id), PARTS); ok(l.every(M.isHole) && l[0].endsWith('e') && l[13].endsWith('f'), `${z}: ${l}`); } });

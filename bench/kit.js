@@ -3,7 +3,7 @@ import * as T from '../vendor/three.js';
 
 const mats = new Map();
 export function mat(name, make) { if (!mats.has(name)) mats.set(name, make()); return mats.get(name); }
-export const plastic = (colour, rough = 0.45, more = {}) => mat(`p${colour}${rough}${JSON.stringify(more)}`, () => new T.MeshPhysicalMaterial({ color: colour, roughness: rough, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.4, ...more }));
+export const plastic = (colour, rough = 0.45, more = {}) => mat(`p${colour}${rough}${JSON.stringify(more)}`, () => { const { clearcoat, transmission, ...rest } = more; return new T.MeshStandardMaterial({ color: colour, roughness: clearcoat ? 0.12 : rough, metalness: 0, ...rest }); });
 export const metal = (colour = '#C9CED6', rough = 0.28) => mat(`m${colour}${rough}`, () => new T.MeshStandardMaterial({ color: colour, roughness: rough, metalness: 1 }));
 export const tin = () => metal('#C4C8CE', 0.3);
 
@@ -78,6 +78,23 @@ export function glow(colour, size) { // soft light around something lit
   halo ||= paint(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(0.25, 'rgba(255,255,255,.32)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
   const s = new T.Sprite(new T.SpriteMaterial({ map: halo, color: colour, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 })); s.scale.setScalar(size); s.raycast = () => {}; return s;
 }
-export function knob(r, h, colour = '#23272F') { const g = new T.Group(); g.add(cyl(r, r * 1.06, h, plastic(colour, 0.5), 0, h / 2, 0, 36)); g.add(cyl(r * 0.8, r * 0.84, 0.12, metal('#6E7788', 0.35), 0, h + 0.04, 0, 36), box(r * 0.17, 0.12, r * 0.62, 0, plastic('#FFB02E', 0.5), 0, h + 0.1, -r * 0.46)); return g; }
-export function free(o) { o.traverse((m) => { if (m.geometry && !m.geometry.userData.shared) m.geometry.dispose(); if (m.material?.map && !m.isSprite) { m.material.map.dispose(); m.material.dispose(); } }); }
+// A turned aluminium knob with a grip, or a dark one. The line shows where it points.
+export function knob(r, h, colour = '#23272F') {
+  const g = new T.Group(), n = 28, sh = new T.Shape(); for (let k = 0; k <= n * 4; k++) { const a = (k / (n * 4)) * Math.PI * 2, q = r * (k % 4 < 2 ? 1 : 0.94); k ? sh.lineTo(Math.cos(a) * q, Math.sin(a) * q) : sh.moveTo(q, 0); }
+  const grip = new T.ExtrudeGeometry(sh, { depth: h * 0.8, bevelEnabled: false }); grip.rotateX(-Math.PI / 2);
+  g.add(cyl(r * 1.16, r * 1.2, h * 0.16, plastic('#111213', 0.6), 0, h * 0.08, 0, 40), mesh(grip, plastic(colour, 0.55), 0, h * 0.16, 0), cyl(r * 0.8, r * 0.9, h * 0.12, metal('#B9B6AF', 0.32), 0, h * 1.0, 0, 40), box(r * 0.16, 0.1, r * 0.66, 0, plastic('#FF9F1C', 0.5), 0, h * 1.07, -r * 0.42)); return g;
+}
+// The case every bench instrument shares: warm grey shell with vents, dark
+// front panel, rubber feet. z = d / 2 is the front.
+export function cabinet(w, h, d) {
+  const g = new T.Group(), shell = plastic('#CFCBC2', 0.6), y = h / 2 + 0.8;
+  g.add(box(w, h, d, 1.1, shell, 0, y, 0), box(w - 1.1, h - 1.1, 0.5, 0.35, plastic('#8D8A83', 0.45), 0, y, d / 2), box(w - 1.7, h - 1.7, 0.5, 0.3, plastic('#1E1F21', 0.72), 0, y, d / 2 + 0.12));
+  const slot = new T.InstancedMesh(new T.BoxGeometry(0.1, h * 0.42, 0.34), plastic('#4B4944', 0.9), 20), m = new T.Matrix4(); for (let k = 0; k < 20; k++) slot.setMatrixAt(k, m.makeTranslation(k < 10 ? -w / 2 : w / 2, y, -d * 0.3 + (k % 10) * 0.95)); slot.raycast = () => {}; g.add(slot);
+  const top = new T.InstancedMesh(new T.BoxGeometry(w * 0.4, 0.08, 0.34), plastic('#4B4944', 0.9), 7); for (let k = 0; k < 7; k++) top.setMatrixAt(k, m.makeTranslation(0, h + 0.8, -d * 0.3 + k * 0.95)); top.raycast = () => {}; g.add(top);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) g.add(cyl(1, 1.15, 0.9, plastic('#17181A', 0.95), x * (w / 2 - 2.4), 0.45, z * (d / 2 - 2.4)));
+  return g;
+}
+// Labels printed on a front panel. list: [text, x, y] in the panel's own units.
+export function legend(w, h, z, list, size = 1.05, colour = '#E9E6DF') { const u = 40, d = decal(w, h, w * u, (c) => { c.fillStyle = colour; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [t, x, y, s] of list) { c.font = `500 ${(s || size) * u}px ${FONT}`; c.fillText(t, (x + w / 2) * u, (h - y) * u); } }); d.material.emissive = new T.Color('#fff'); d.material.emissiveMap = d.material.map; d.material.emissiveIntensity = 0.55; d.rotation.x = 0; d.position.set(0, h / 2, z); d.raycast = () => {}; return d; }
+export function free(o) { o.traverse((m) => { if (m.geometry && !m.geometry.userData.shared) m.geometry.dispose(); if (m.material?.map && !m.isSprite && !m.userData.shade) { m.material.map.dispose(); m.material.dispose(); } }); }
 export { T };

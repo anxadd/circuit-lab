@@ -1,23 +1,20 @@
 // Bench power supply. Holds its voltage until the current limit, then holds the
 // current: the CC light comes on and the voltage drops, as on a real one.
-import { box, cyl, knob, screen, digits, decal, plastic, metal, FONT, T } from '../kit.js';
+import { box, cyl, knob, cabinet, legend, screen, digits, plastic, metal, FONT, T } from '../kit.js';
 
 export default {
   type: 'supply', name: 'Bench power supply', prefix: 'PS', group: 'Power', about: '0 to 30 V with a current limit',
   params: [{ key: 'on', label: 'Output', choices: [['1', 'On'], ['0', 'Off']], default: '1' }, { key: 'v', label: 'Voltage', unit: 'V', default: 5, min: 0, max: 30, slide: true, step: 0.1 }, { key: 'limit', label: 'Current limit', unit: 'A', default: 0.5, min: 0.005, max: 3, slide: true, step: 0.005 }],
   label: (p) => `${p.v} V`,
-  pins: () => [{ x: -3.5, z: 14, name: '+' }, { x: 3.5, z: 14, name: '−' }], post: (k) => [k ? 3.5 : -3.5, 4.4, 14.6],
+  pins: () => [{ x: -9, z: 11, name: '+' }, { x: -4, z: 11, name: '−' }], post: (k) => [k ? -4 : -9, 4.2, 11.6],
   circuit: (q, n) => (q.params.on === '1' ? [{ id: q.id, type: 'bench-supply', params: { v: q.params.v, limit: q.params.limit }, nodes: [n(0), n(1)], zero: 1 }] : []),
   build() {
-    const g = new T.Group(); g.add(box(30, 23, 24, 0.9, plastic('#2C323D', 0.55), 0, 12.2, 0), box(28.6, 21.6, 0.5, 0.2, plastic('#12151B', 0.6), 0, 12.2, 12.1));
-    const s = screen(16, 9.6, 512, '#080A0E'); s.position.set(-4.6, 17.2, 12.42); g.add(s, box(16.8, 10.4, 0.2, 0.1, plastic('#05070A', 0.2), -4.6, 17.2, 12.3));
-    const put = (key, y, per) => { const k = knob(2.1, 2.1, '#2B313D'); k.rotation.x = Math.PI / 2; const h = new T.Group(); h.position.set(9.6, y, 12.3); h.add(k); k.userData.control = { drag: key, per }; g.add(h); return k; };
-    g.userData.kv = put('v', 20, 0.1); g.userData.ki = put('limit', 13.2, 0.01);
-    const pw = box(3.4, 2.2, 0.9, 0.3, plastic('#1F8A4C', 0.4), 9.6, 5.6, 12.6); pw.userData.control = { tap: (p) => ({ on: p.on === '1' ? '0' : '1' }) }; g.add(pw);
-    for (const [x, c] of [[-3.5, '#D4362B'], [3.5, '#17191E']]) { const p = cyl(1.15, 1.3, 2, plastic(c, 0.35), x, 4.4, 13.2), m = cyl(0.55, 0.55, 1.2, metal('#D9B457', 0.25), x, 4.4, 14.5); p.rotation.x = m.rotation.x = Math.PI / 2; g.add(p, m); }
-    const words = decal(28, 21, 700, (c) => { c.fillStyle = '#C9D3E4'; c.textAlign = 'center'; c.font = `600 26px ${FONT}`; for (const [t, x, y] of [['VOLTS', 590, 185], ['AMPS', 590, 350], ['OUTPUT', 590, 500], ['+', 262, 400], ['−', 438, 400]]) c.fillText(t[0] + t.slice(1).toLowerCase(), x, y); }); words.rotation.x = 0; words.position.set(0, 12.2, 12.4); g.add(words);
-    for (const x of [-12, 12]) for (const z of [-9, 9]) g.add(cyl(1.1, 1.1, 0.8, plastic('#101216', 0.9), x, 0.4, z));
-    g.userData.s = s; return g;
+    const g = cabinet(27, 17.6, 18), front = 9.4, s = screen(13.4, 7.9, 512, '#060707'); s.position.set(-5.2, 12.6, front + 0.16); g.add(box(14.2, 8.7, 0.2, 0.15, plastic('#050505', 0.15), -5.2, 12.6, front), s);
+    const put = (key, y, per) => { const k = knob(1.75, 2, '#2A2B2E'), h = new T.Group(); k.rotation.x = Math.PI / 2; h.position.set(7.8, y, front); h.add(k); k.userData.control = { drag: key, per }; g.add(h); return k; };
+    g.userData.kv = put('v', 14.4, 0.1); g.userData.ki = put('limit', 8.4, 0.01);
+    const pw = box(3.2, 1.9, 0.8, 0.3, plastic('#2E8F57', 0.4, { emissive: '#1E7A45', emissiveIntensity: 0.5 }), 2.6, 4.2, front + 0.3); pw.userData.control = { tap: (p) => ({ on: p.on === '1' ? '0' : '1' }) }; g.add(pw);
+    for (const [x, c] of [[-9, '#C23527'], [-4, '#151617']]) { const p = cyl(0.95, 1.15, 1.7, plastic(c, 0.35), x, 4.2, 10.2), n = cyl(1.3, 1.3, 0.3, metal('#B9B6AF', 0.35), x, 4.2, 9.5), m = cyl(0.45, 0.45, 1.1, metal('#D9B457', 0.25), x, 4.2, 11.5); for (const o of [p, n, m]) o.rotation.x = Math.PI / 2; g.add(p, n, m); }
+    g.add(legend(27, 18, front - 0.02, [['Volts', 7.8, 11.1], ['Amps', 7.8, 5.1], ['Output', 2.6, 2.4], ['+', -9, 6.4, 1.2], ['−', -4, 6.4, 1.2]])); g.userData.s = s; return g;
   },
   live(g, r, q) {
     const on = q.params.on === '1', x = r[q.id], v = on ? (x ? x.v : q.params.v) : 0, i = x ? Math.max(0, -x.i) : 0, cc = on && x && i > q.params.limit * 0.9999;

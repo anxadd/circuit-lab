@@ -24,7 +24,7 @@ export default {
   },
   build() {
     const g = new T.Group(), b = new T.Group(); b.rotation.x = 0; g.add(b);
-    b.add(box(17, 3.6, 33, 1.2, plastic('#E8A21A', 0.55), 0, 1.9, 0), box(15, 1, 31, 0.7, plastic('#20242C', 0.6), 0, 3.6, 0));
+    b.add(box(17, 3.6, 33, 1.2, plastic('#D9861A', 0.7), 0, 1.9, 0), box(15, 1, 31, 0.7, plastic('#232426', 0.75), 0, 3.6, 0));
     const s = screen(12.6, 6.6, 420, '#B9C6A6'); s.rotation.x = -Math.PI / 2; s.position.set(0, 4.16, -10.4); b.add(s, box(13.6, 0.2, 7.6, 0.1, plastic('#0C0E12', 0.3), 0, 4.05, -10.4));
     const dial = new T.Group(); dial.position.set(0, 4.1, 2.2); dial.add(cyl(4, 4.2, 1, plastic('#12151B', 0.5), 0, 0.5, 0, 40), box(1.1, 0.7, 6.8, 0.3, plastic('#2F3541', 0.5), 0, 1.25, 0), box(0.4, 0.1, 1.5, 0, plastic('#F4F6FA', 0.5), 0, 1.65, -2.4)); dial.userData.control = { tap: (p) => ({ mode: MODES[(MODES.findIndex(([k]) => k === p.mode) + 1) % MODES.length][0] }) }; b.add(dial);
     const face = decal(14.6, 14.6, 512, (c, w) => { c.translate(w / 2, w / 2); c.fillStyle = '#E9EEF7'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [k, t] of [['off', 'OFF'], ['v', 'V⎓'], ['va', 'V~'], ['ma', 'mA'], ['ohm', 'Ω']]) { const a = -Math.PI / 2 + TURN[k] - 1.24; c.font = `600 40px ${FONT}`; c.fillStyle = k === 'ma' ? '#FF9E4A' : '#E9EEF7'; c.fillText(t, Math.cos(a) * 208, Math.sin(a) * 208); } }); face.position.set(0, 4.13, 2.2); b.add(face);

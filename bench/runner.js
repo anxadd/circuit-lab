@@ -26,7 +26,7 @@ export class Runner {
   wires() { return this.sim ? wireCurrents(this.doc, this.parts, this.results, this.state) : {}; }
 
   tick(dt, budget = 9) { // dt in real seconds
-    if (!this.sim || this.paused) return;
+    if (!this.sim || this.paused || !(dt > 0)) return;
     const want = dt * this.speed; let last = this.sim.time;
     const seen = this.samplers.length ? () => { this.look(); const now = this.sim.time, d = now - last; last = now; for (const q of this.samplers) { const st = this.stateOf(q.id); this.parts[q.type].sample((st.meter ||= {}), this.results, q, d, now, st); } } : null;
     try { const done = this.sim.advance(want, budget, seen); this.pace += (done / dt - this.pace) * 0.08; if (!seen) this.look(); this.time = this.sim.time; } catch (e) { return this.fail(e); }

@@ -1,6 +1,6 @@
 // Two channels, 1 MΩ inputs, triggered on channel 1. The ground clip has to be
 // connected or it has nothing to measure against, as on a real scope.
-import { box, knob, screen, decal, plastic, metal, cyl, FONT, T } from '../kit.js';
+import { box, knob, cabinet, legend, screen, plastic, metal, cyl, FONT, T } from '../kit.js';
 import { format } from '../../parts/units.js';
 
 export const CH = ['#FFD23F', '#35E0F0'], DIV_X = 10, DIV_Y = 8;
@@ -24,15 +24,14 @@ export default {
   type: 'scope', name: 'Oscilloscope', prefix: 'OS', group: 'Instruments', about: 'Watch voltages move',
   params: [{ key: 'tdiv', label: 'Time', choices: steps([1e-6, 1e-5, 1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 5e-3, 1e-2, 2e-2, 5e-2, 0.1, 0.2, 0.5], 's'), default: 0.1 }, { key: 'v1', label: 'Channel 1', choices: steps([0.01, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10], 'V'), default: 2 }, { key: 'v2', label: 'Channel 2', choices: steps([0.01, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10], 'V'), default: 2 }, { key: 'level', label: 'Trigger at', unit: 'V', default: 0, min: -30, max: 30, slide: true, step: 0.1 }],
   label: () => '', big: true,
-  leads: [{ x: -4, z: 24, name: 'channel 1', colour: '#FFD23F' }, { x: 0, z: 24, name: 'channel 2', colour: '#35C4D6' }, { x: 4, z: 24, name: 'ground clip', colour: '#1A1C20' }], jack: (k) => [[2, 7, 12][k], 3, 9.6],
+  leads: [{ x: -4, z: 24, name: 'channel 1', colour: '#FFD23F' }, { x: 0, z: 24, name: 'channel 2', colour: '#35C4D6' }, { x: 4, z: 24, name: 'ground clip', colour: '#1A1C20' }], jack: (k) => [[5.8, 10.2, 14.6][k], 3.6, 8.2],
   circuit: (q, n) => [0, 1].map((k) => ({ id: `${q.id}.${k + 1}`, type: 'resistor', params: { r: 1e6 }, nodes: [n(k), n(2)] })),
   build() {
-    const g = new T.Group(); g.add(box(46, 25, 16, 1, plastic('#E3E7ED', 0.5), 0, 13.2, 0), box(44.6, 23.6, 0.5, 0.3, plastic('#1A1E27', 0.6), 0, 13.2, 8.05));
-    const s = screen(27, 18, 640, '#03100C'); s.position.set(-7.6, 14.8, 8.36); g.add(s, box(28, 19, 0.3, 0.2, plastic('#05080B', 0.2), -7.6, 14.8, 8.2));
-    const put = (key, x, y, c) => { const k = knob(1.8, 1.8, c), h = new T.Group(); k.rotation.x = Math.PI / 2; h.position.set(x, y, 8.3); h.add(k); k.userData.control = { drag: key, list: true }; g.add(h); return k; };
-    g.userData.knobs = [put('tdiv', 14.6, 21, '#2B313D'), put('v1', 11.6, 14.6, '#C9971A'), put('v2', 17.8, 14.6, '#35B8CC')]; g.userData.s = s;
-    const w = decal(44, 23, 880, (c) => { c.fillStyle = '#C9D3E4'; c.textAlign = 'center'; c.font = `600 24px ${FONT}`; c.fillText('Time', 732, 146); c.fillText('Volts 1', 672, 276); c.fillText('Volts 2', 796, 276); }); w.rotation.x = 0; w.position.set(0, 13.2, 8.34); g.add(w);
-    for (const [x, c] of [[2, '#E8B92A'], [7, '#35B8CC'], [12, '#23272F']]) { const j = cyl(1, 1, 1.5, metal('#C9CED6', 0.3), x, 3, 8.8), r = cyl(1.3, 1.3, 0.4, plastic(c, 0.5), x, 3, 8.4); j.rotation.x = r.rotation.x = Math.PI / 2; g.add(j, r); }
+    const g = cabinet(39, 21, 13), front = 6.9, s = screen(22.8, 15.2, 640, '#020806'); s.position.set(-6.3, 12.2, front + 0.16); g.add(box(24, 16.4, 0.2, 0.2, plastic('#050505', 0.15), -6.3, 12.2, front), s);
+    const put = (key, x, y, c, r = 1.5) => { const k = knob(r, 1.7, c), h = new T.Group(); k.rotation.x = Math.PI / 2; h.position.set(x, y, front); h.add(k); k.userData.control = { drag: key, list: true }; g.add(h); return k; };
+    g.userData.knobs = [put('tdiv', 12.4, 17.4, '#2A2B2E', 1.9), put('v1', 9.4, 11, '#B98A1E'), put('v2', 15.4, 11, '#2C93A3')]; g.userData.s = s;
+    g.add(legend(39, 21, front - 0.02, [['Time', 12.4, 14.3], ['Channel 1', 9.4, 8.5], ['Channel 2', 15.4, 8.5], ['1', 5.8, 5.9, 1], ['2', 10.2, 5.9, 1], ['Ground', 14.6, 5.9]]));
+    for (const [x, c] of [[5.8, '#C9971A'], [10.2, '#2C93A3'], [14.6, '#3A3B3E']]) { const j = cyl(0.85, 0.85, 1.4, metal('#C4C1BA', 0.3), x, 3.6, front + 0.6), r = cyl(1.15, 1.15, 0.35, plastic(c, 0.5), x, 3.6, front + 0.1); j.rotation.x = r.rotation.x = Math.PI / 2; g.add(j, r); }
     return g;
   },
   live(g, r, q, dt, st) { const p = q.params, ch = this.params; g.userData.knobs.forEach((k, j) => { const spec = ch[j]; k.rotation.y = -(spec.choices.findIndex(([v]) => v === p[spec.key]) / spec.choices.length - 0.5) * 5; }); g.userData.s.userData.draw(`${st.logged || 0}${JSON.stringify(p)}`, (c, w, h) => drawScope(c, w, h, q, st)); },
