@@ -20,7 +20,7 @@ function slopes(s, m) {
 }
 
 export const bjt = (type, name, sign, arrow) => ({
-  type, name, prefix: 'Q', group: 'Semiconductors', nonlinear: true,
+  type, name, prefix: 'Q', group: 'Semiconductors', nonlinear: true, active: true,
   pins: [{ name: 'base', x: -2, y: 0 }, { name: 'collector', x: 1, y: -2 * sign }, { name: 'emitter', x: 1, y: 2 * sign }],
   box: [-2, -2, 1.4, 2], main: { v: [K, E], i: K },
   params: [

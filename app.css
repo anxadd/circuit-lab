@@ -90,7 +90,7 @@ input, select { border: 1px solid #9DB8AB; background: #fff; border-radius: 4px;
 #traces button { min-height: 32px; padding: 0 9px; display: inline-flex; align-items: center; gap: 7px; flex: none; }
 #traces button i { width: 14px; height: 4px; border-radius: 2px; }
 #traces button svg { width: 13px; height: 13px; }
-#traces select { min-height: 32px; flex: none; max-width: 160px; }
+#traces select { min-height: 32px; flex: none; width: 118px; }
 #view { flex: 1; min-height: 0; overflow: auto; background: #fff; position: relative; }
 #view .chart { position: relative; height: 100%; min-height: 190px; touch-action: pan-y; }
 #view .chart.two { min-height: 300px; }

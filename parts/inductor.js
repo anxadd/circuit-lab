@@ -1,7 +1,7 @@
 // v = L di/dt. The current is both the extra unknown and the state.
 import { FLAT } from './two-pin.js';
 import { format } from './units.js';
-import { cx, neg } from '../engine/complex.js';
+import { mul, neg } from '../engine/complex.js';
 
 export default {
   type: 'inductor', name: 'Inductor', prefix: 'L', group: 'Passive',
@@ -26,7 +26,7 @@ export default {
   currents: (s) => [s.i(), -s.i()],
   stampAC(s, p) {
     s.branch(0, 0, 1);
-    s.equation(0, [[0, 1, 1]], [[0, cx(0, -s.w * p.l)]], 0);
+    s.equation(0, [[0, 1, 1]], [[0, mul(s.jw, -p.l)]], 0);
   },
   currentsAC: (s) => [s.i(), neg(s.i())],
 };

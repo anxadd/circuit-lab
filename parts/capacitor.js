@@ -2,7 +2,7 @@
 // voltage is the state that the time stepper carries forward.
 import { FLAT } from './two-pin.js';
 import { format } from './units.js';
-import { cx, neg } from '../engine/complex.js';
+import { mul, neg } from '../engine/complex.js';
 
 export default {
   type: 'capacitor', name: 'Capacitor', prefix: 'C', group: 'Passive',
@@ -27,7 +27,7 @@ export default {
   currents: (s) => [s.i(), -s.i()],
   stampAC(s, p) {
     s.branch(0, 0, 1);
-    s.equation(0, [[0, 1, cx(0, s.w * p.c)]], [[0, -1]], 0);
+    s.equation(0, [[0, 1, mul(s.jw, p.c)]], [[0, -1]], 0);
   },
   currentsAC: (s) => [s.i(), neg(s.i())],
 };

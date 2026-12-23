@@ -33,7 +33,7 @@ export function windings(pairs, sizes, pinCount) {
     currents: (s) => pins(pairs.map((_, j) => s.i(j)), (a, b) => a + b, (a) => -a),
     stampAC(s, p) {
       const w = sizes(p), M = mutual(p);
-      pairs.forEach(([a, b], j) => { s.branch(j, a, b); s.equation(j, [[a, b, 1]], M[j].map((l, k) => [k, C.cx(k === j ? -w[j].r : 0, -s.w * l)]), 0); });
+      pairs.forEach(([a, b], j) => { s.branch(j, a, b); s.equation(j, [[a, b, 1]], M[j].map((l, k) => [k, C.add(C.mul(s.jw, -l), k === j ? -w[j].r : 0)]), 0); });
     },
     currentsAC: (s) => pins(pairs.map((_, j) => s.i(j)), C.add, C.neg),
   };

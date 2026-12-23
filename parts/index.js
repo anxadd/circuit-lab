@@ -18,6 +18,9 @@ import zener from './zener.js';
 import led from './led.js';
 import npn from './bjt-npn.js';
 import pnp from './bjt-pnp.js';
+import nmos from './nmos.js';
+import pmos from './pmos.js';
+import opamp from './opamp.js';
 
-export const PARTS = [resistor, capacitor, inductor, transformer, transformerCT, voltageDC, voltageSignal, currentDC, currentSignal, ground, voltmeter, ammeter, scope, diode, zener, led, npn, pnp];
+export const PARTS = [resistor, capacitor, inductor, transformer, transformerCT, voltageDC, voltageSignal, currentDC, currentSignal, ground, voltmeter, ammeter, scope, diode, zener, led, npn, pnp, nmos, pmos, opamp];
 export const LIBRARY = Object.fromEntries(PARTS.map((p) => [p.type, p]));

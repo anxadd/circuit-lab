@@ -106,5 +106,63 @@ export const reference = {
    0.005628293,
    -5.910665e-8
   ]
+ },
+ "NMOS in saturation": {
+  "vds": 5.480984337735,
+  "id": 0.01387024608992
+ },
+ "NMOS fully on (triode)": {
+  "vds": 0.1490851988996,
+  "id": 0.118509148011
+ },
+ "NMOS body diode with the supply reversed": {
+  "vds": -0.752085810324,
+  "id": -0.0424791418968
+ },
+ "NMOS conducting backwards with the gate on": {
+  "vds": -0.413338133029,
+  "id": -0.258666186697
+ },
+ "NMOS switched off leaks almost nothing": {
+  "vds": 11.99998799001
+ },
+ "PMOS high-side switch": {
+  "out": 11.69790084247
+ },
+ "CMOS inverter near its switching point": {
+  "out": 7.525017460343,
+  "i": 0.483785396849
+ },
+ "Common-source amplifier gain": {
+  "gain": 7.685221405276,
+  "phase": -179.63248547444766
+ },
+ "Inverting amplifier, gain −10": {
+  "out": -4.99945006049,
+  "virtual": 0.00004999450060493
+ },
+ "Inverting amplifier driven past its limit": {
+  "out": -13,
+  "virtual": 0.6363636363636
+ },
+ "Difference amplifier": {
+  "out": 2.34986605763
+ },
+ "Gain of 101 at 20 kHz, past the op-amp’s bandwidth": {
+  "gain": 0.04480082945605,
+  "phase": -63.6393074098095
+ },
+ "Sallen-Key low pass at its cutoff": {
+  "gain": 0.4999912108368,
+  "phase": -90.1367657364578
+ },
+ "Integrator fed with a sine": {
+  "out": [
+   -1.091692,
+   -3.104106,
+   -0.6755864,
+   -1.625364,
+   -0.01353218
+  ]
  }
 };

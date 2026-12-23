@@ -2,6 +2,7 @@
 import { Circuit } from './circuit.js';
 import { checkWiring } from './checks.js';
 import { Stamper, solvePoint, pinCurrents } from './solve.js';
+import { checkRests } from './stability.js';
 
 // The voltage and current that stand for a part in tables. Two-pin parts don't
 // need to say; others give main: {v: [pin, pin], i: pin}.
@@ -41,6 +42,7 @@ export function snapshot(s) {
 export function settle(s) {
   checkWiring(s.c, 'dc');
   solvePoint(s);
+  checkRests(s);
 }
 export function operatingPoint(c) {
   const s = new Stamper(c);

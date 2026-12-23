@@ -443,6 +443,7 @@ const app = {
       h('Sweep'), p('Turns one source into a 1 V (or 1 A) sine and steps its frequency. The other sources are switched off.'),
       h('Vary'), p('Solves DC over and over while one setting changes. Use it for a diode or transistor curve.'),
       h('Semiconductors'), p('Diodes and transistors use the same equations as SPICE at 27 °C, without capacitance or switching delay. Phasor and Sweep treat them as linear around the DC point.'),
+      p('An op-amp has a gain that falls with frequency and hard output limits, but no slew rate or offset. A perfectly symmetrical oscillator has nothing to kick it off, so give one capacitor a starting voltage.'),
       h('Ideal parts'), p('Meters don’t load the circuit. Batteries have no internal resistance, and capacitors and inductors have no losses. Real lab readings will differ a little.'),
       h('Values'), p('Type 4.7k, 4k7, 10u or 2.2M. Small m is milli and capital M is mega.'),
       h('When it refuses'), p('If a circuit has no single answer, you get the reason and the parts are marked in red. The app never fills in a guess.'));

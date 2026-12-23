@@ -2,7 +2,7 @@
 // The version and file list are written by `node tools/stamp.js`. Run that
 // after any change, or phones will keep the old copy.
 // stamp:start
-const VERSION = '8a84fcee3b6b';
+const VERSION = 'bb9b9d00b701';
 const FILES = [
  "./",
  "tests/",
@@ -21,6 +21,7 @@ const FILES = [
  "editor/router.js",
  "editor/storage.js",
  "editor/view.js",
+ "engine/ac-stamper.js",
  "engine/ac.js",
  "engine/checks.js",
  "engine/circuit.js",
@@ -30,6 +31,7 @@ const FILES = [
  "engine/index.js",
  "engine/matrix.js",
  "engine/solve.js",
+ "engine/stability.js",
  "engine/time.js",
  "engine/vary.js",
  "index.html",
@@ -53,6 +55,10 @@ const FILES = [
  "parts/inductor.js",
  "parts/junction.js",
  "parts/led.js",
+ "parts/mosfet-common.js",
+ "parts/nmos.js",
+ "parts/opamp.js",
+ "parts/pmos.js",
  "parts/resistor.js",
  "parts/scope.js",
  "parts/signal-common.js",
@@ -73,7 +79,8 @@ const FILES = [
  "tests/spice-cases.js",
  "tests/spice-reference.js",
  "tests/spice.test.js",
- "tests/stage2.test.js"
+ "tests/stage2.test.js",
+ "tests/stage3.test.js"
 ];
 // stamp:end
 const NAME = `circuit-lab-${VERSION}`;
