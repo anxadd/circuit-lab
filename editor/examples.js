@@ -3,9 +3,9 @@ import { emptyDoc, readDoc, addWire } from './document.js';
 import { pinsOf, pinDefs } from './geometry.js';
 import { LIBRARY } from '../parts/index.js';
 
-const make = (name, run, parts, wires, traces = null, kind = 'circuit') => {
+const make = (name, run, parts, wires, traces = null, kind = 'circuit', report = null) => {
   const d = emptyDoc(kind);
-  return readDoc({ ...d, name, run: { ...d.run, ...run }, traces, wires, parts: parts.map(([id, type, x, y, rot, params]) => ({ id, type, x, y, rot, params })) }, LIBRARY);
+  return readDoc({ ...d, name, run: { ...d.run, ...run }, traces, wires, report, parts: parts.map(([id, type, x, y, rot, params]) => ({ id, type, x, y, rot, params })) }, LIBRARY);
 };
 // Logic examples are wired by the router: [from id, pin, to id, pin]
 const logic = (name, run, parts, links) => {
@@ -83,4 +83,12 @@ export const EXAMPLES = [
   { about: 'Four 350 Ω arms, one of them a strain gauge. The output is a few millivolts.', build: () => make('Strain gauge bridge', { mode: 'vary', vary: { part: 'SG1', param: 'strain', from: -2000, to: 2000, count: 81 } }, [
     ['V1', 'voltage-dc', 0, 0, 0, { v: 5 }], ['SG1', 'strain-gauge', 6, -3, 1, { strain: 1000, r0: 350, gf: 2 }], ['R1', 'resistor', 6, 3, 1, { r: 350 }], ['R2', 'resistor', 16, -3, 1, { r: 350 }], ['R3', 'resistor', 16, 3, 1, { r: 350 }], ['VM1', 'voltmeter', 11, 0, 1, {}], ['GND1', 'ground', 6, 7, 0, {}],
   ], [[[0, -2], [0, -7], [6, -7], [6, -5]], [[6, -7], [16, -7], [16, -5]], [[6, -1], [6, 0], [6, 1]], [[16, -1], [16, 0], [16, 1]], [[6, 0], [9, 0]], [[13, 0], [16, 0]], [[0, 2], [0, 7], [6, 7], [6, 5]], [[6, 7], [16, 7], [16, 5]]], ['VM1:p0']) },
+  { mine: true, about: 'Your KCL lab circuit with five ammeters. The lab report is already filled in.', build: () => make('KCL lab', { mode: 'dc' }, [
+    ['V1', 'voltage-dc', 0, 0, 0, { v: 22 }], ['R1', 'resistor', 4, -5, 0, { r: 323.3 }], ['AM1', 'ammeter', 9, -5, 0, {}], ['AM2', 'ammeter', 14, -2, 1, {}], ['R2', 'resistor', 14, 3, 1, { r: 329 }], ['AM3', 'ammeter', 18, -5, 0, {}], ['R3', 'resistor', 23, -5, 0, { r: 980 }], ['AM4', 'ammeter', 28, -2, 1, {}], ['R4', 'resistor', 28, 3, 1, { r: 976 }], ['R5', 'resistor', 4, 6, 0, { r: 325 }], ['AM5', 'ammeter', 9, 6, 2, {}], ['GND1', 'ground', 0, 6, 0, {}],
+  ], [[[0, -2], [0, -5], [2, -5]], [[6, -5], [7, -5]], [[11, -5], [16, -5]], [[14, -5], [14, -4]], [[14, 0], [14, 1]], [[14, 5], [14, 6]], [[20, -5], [21, -5]], [[25, -5], [28, -5], [28, -4]], [[28, 0], [28, 1]], [[28, 5], [28, 6], [11, 6]], [[6, 6], [7, 6]], [[0, 2], [0, 6], [2, 6]]], null, 'circuit',
+  { no: '3', name: 'Verification of Kirchhoff’s Current Law', caption: 'verification of Kirchhoff’s Current Law', supply: '10, 12, 14, 16, 18, 20, 22', source: 'V1', cols: [1, 2, 3, 4, 5].map((k) => ({ key: `AM${k}:p0`, head: `I${k}` })) }) },
+  { mine: true, about: 'Your KVL lab circuit with a voltmeter on every resistor. The lab report is already filled in.', build: () => make('KVL lab', { mode: 'dc' }, [
+    ['V1', 'voltage-dc', 0, 8, 0, { v: 6 }], ['AM1', 'ammeter', 0, 3, 3, {}], ['R1', 'resistor', 7, 0, 0, { r: 2174 }], ['VM1', 'voltmeter', 7, -4, 3, {}], ['R2', 'resistor', 13, 6, 1, { r: 975 }], ['VM2', 'voltmeter', 18, 6, 0, {}], ['R3', 'resistor', 25, 0, 0, { r: 387 }], ['VM3', 'voltmeter', 25, -4, 3, {}], ['R4', 'resistor', 31, 6, 1, { r: 469 }], ['VM4', 'voltmeter', 36, 6, 0, {}], ['R5', 'resistor', 7, 12, 0, { r: 1957 }], ['VM5', 'voltmeter', 7, 16, 1, {}], ['GND1', 'ground', 0, 12, 0, {}],
+  ], [[[0, 5], [0, 6]], [[0, 1], [0, 0], [5, 0]], [[5, 0], [5, -4]], [[9, 0], [9, -4]], [[9, 0], [13, 0]], [[13, 0], [13, 4]], [[13, 4], [18, 4]], [[13, 8], [18, 8]], [[13, 8], [13, 12]], [[13, 0], [23, 0]], [[23, 0], [23, -4]], [[27, 0], [27, -4]], [[27, 0], [31, 0], [31, 4]], [[31, 4], [36, 4]], [[31, 8], [36, 8]], [[31, 8], [31, 12], [13, 12]], [[13, 12], [9, 12]], [[9, 12], [9, 16]], [[5, 12], [5, 16]], [[5, 12], [0, 12]], [[0, 12], [0, 10]]], null, 'circuit',
+  { no: '4', name: 'Verification of Kirchhoff’s Voltage Law', caption: 'Verification of Kirchhoff’s Voltage Law', supply: '6, 8, 10, 12, 14, 16, 18', source: 'V1', cols: [...[1, 2, 3, 4, 5].map((k) => ({ key: `VM${k}:p0`, head: `V${k}` })), { key: 'AM1:p0', head: 'Total current' }] }) },
 ];

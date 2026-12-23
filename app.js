@@ -15,6 +15,7 @@ import * as store from './editor/storage.js';
 import { Panel } from './output/panel.js';
 import { readTrace, traceList } from './output/traces.js';
 import { download, safeName, svgImage, fontCSS } from './output/files.js';
+import { openReport } from './output/report-dialog.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -100,11 +101,11 @@ const app = {
     this.palette(); this.autosave(); this.update(); this.fit();
   },
   step(which) {
-    const { run, traces, name } = this.doc;
+    const { run, traces, name, report } = this.doc;
     this.stop();
     if (!this.history[which]()) return;
     const ids = new Set(this.doc.parts.map((p) => p.id));
-    this.history.doc = { ...this.doc, name, run: { ...run, source: ids.has(run.source) ? run.source : null }, traces: traces && traces.map((t) => (t && ids.has(t.split(':')[0]) ? t : null)) };
+    this.history.doc = { ...this.doc, name, ...(report ? { report } : {}), run: { ...run, source: ids.has(run.source) ? run.source : null }, traces: traces && traces.map((t) => (t && ids.has(t.split(':')[0]) ? t : null)) };
     this.disarm(); this.clearResults(true); this.autosave(); this.update();
   },
 
@@ -446,7 +447,7 @@ const app = {
   dialog(title, ...body) {
     const d = $('dialog');
     d.replaceChildren(el('header', {}, el('h2', { textContent: title }), el('button', { textContent: 'Close', onclick: () => this.dialogClose() })), el('div', { className: 'body' }, ...body));
-    if (!d.open) d.showModal();
+    d.classList.toggle('big', title === 'Lab report'); if (!d.open) d.showModal();
   },
   dialogClose() { if ($('dialog').open) $('dialog').close(); },
   openDialog() {
@@ -457,7 +458,7 @@ const app = {
       el('button', { textContent: 'Delete', ariaLabel: `Delete ${s.name}`, onclick: (e) => { if (e.target.dataset.sure) { store.forget(s.name); this.openDialog(); } else { e.target.dataset.sure = 1; e.target.textContent = 'Delete for good?'; } } })));
     this.dialog('Open a circuit', el('h3', { textContent: 'Saved on this device' }), saved.length ? mine : el('p', { textContent: 'Nothing saved yet. Your current drawing is always kept, even if you close the app.' }),
       el('div', { className: 'row' }, el('button', { textContent: 'Open a file', onclick: () => { this.dialogClose(); $('file').click(); } })),
-      ...[['circuit', 'Examples'], ['logic', 'Logic examples']].flatMap(([kind, title]) => [el('h3', { textContent: title }), el('div', { className: 'list' }, ...EXAMPLES.map((x) => [x, x.build()]).filter(([, d]) => d.kind === kind).map(([x, d]) => item(d.name, x.about, () => use(d))))]));
+      ...[['mine', 'Your labs'], ['circuit', 'Examples'], ['logic', 'Logic examples']].flatMap(([kind, title]) => [el('h3', { textContent: title }), el('div', { className: 'list' }, ...EXAMPLES.map((x) => [x, x.build()]).filter(([x, d]) => (x.mine ? 'mine' : d.kind) === kind).map(([x, d]) => item(d.name, x.about, () => use(d))))]));
   },
   // Ask before throwing away work that isn't saved anywhere.
   leaving(go) {
@@ -488,7 +489,7 @@ const app = {
     if (!open) return;
     const item = (t, f) => el('button', { textContent: t, role: 'menuitem', onclick: () => { this.menu(false); f(); } });
     m.replaceChildren(item('New circuit', () => this.leaving(() => { this.savedAs = null; this.load(emptyDoc()); })), item('New logic circuit', () => this.leaving(() => { this.savedAs = null; this.load(emptyDoc('logic')); })), item('Save as file', () => download(`${safeName(this.doc.name)}.json`, new Blob([JSON.stringify(this.doc)], { type: 'application/json' }))),
-      item('Save circuit image', () => this.saveCircuitImage()), item('What the app can and can’t do', () => this.about()), item('Run the accuracy tests', () => { location.href = 'tests/'; }));
+      ...(this.logic ? [] : [item('Lab report (.docx)', () => openReport(this))]), item('Save circuit image', () => this.saveCircuitImage()), item('What the app can and can’t do', () => this.about()), item('Run the accuracy tests', () => { location.href = 'tests/'; }));
     m.firstChild.focus();
   },
   about() {

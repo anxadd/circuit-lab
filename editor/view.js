@@ -22,9 +22,8 @@ export function symbol(def, params, rot = 0, live = null) {
   return `<g class="sym" transform="rotate(${rot * 90})">${def.draw(params, live)}</g><g class="sym">${icon}</g>${marks}${glyph}`;
 }
 
-function labels(part, def, reading) {
+function labels(part, def, reading, value = def.label(part.params)) {
   const [a, b, c, d] = boxOf(part, def).map((v) => v * U), lines = [];
-  const value = def.label(part.params);
   if (def.isGround) return '';
   const name = `<tspan class="id">${esc(part.id)}</tspan>${value ? `<tspan class="val" dx="5">${esc(value)}</tspan>` : ''}`;
   const reads = reading || [];
@@ -68,7 +67,7 @@ export function sheet(doc, library, ui = {}) {
     if (c > 2) out.push(`<circle class="j" cx="${x}" cy="${y}" r="3.6"/>`);
     else if (c === 1) out.push(`<circle class="loose" cx="${x}" cy="${y}" r="3.2"/>`);
   }
-  for (const p of doc.parts) out.push(labels(p, library[p.type], ui.readings?.[p.id]));
+  for (const p of doc.parts) out.push(labels(p, library[p.type], ui.readings?.[p.id], ui.values?.[p.id]));
   if (ui.nodes) {
     const spot = new Map();
     for (const w of doc.wires) {

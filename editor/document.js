@@ -134,6 +134,7 @@ export function rename(doc, id, name) {
   const d = copy(doc);
   d.parts.find((p) => p.id === id).id = name;
   if (d.traces) d.traces = d.traces.map((t) => (t && t.split(':')[0] === id ? name + t.slice(id.length) : t));
+  if (d.report) { if (d.report.source === id) d.report.source = name; for (const c of d.report.cols) if (c.key.split(':')[0] === id) c.key = name + c.key.slice(id.length); }
   if (d.run.source === id) d.run.source = name;
   if (d.run.vary?.part === id) d.run.vary = { ...d.run.vary, part: name };
   return d;
@@ -166,6 +167,14 @@ export function toNetlist(doc, library) {
     nodes: pins[i].map((k, j) => (pinDefs(library[p.type], p.params)[j].optional && uses.get(k) === 1 ? null : names.get(find(k)))),
   }));
   return { netlist: { parts }, nodeAt: (x, y) => (up.has(key(x, y)) ? names.get(find(key(x, y))) : null) };
+}
+
+// Lab report settings: words, supply voltages and which meters are columns
+function readReport(r, ids) {
+  if (!r || typeof r !== 'object') return null;
+  const text = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+  return { no: text(r.no, 20), name: text(r.name, 160), caption: typeof r.caption === 'string' ? text(r.caption, 160) : null, supply: text(r.supply, 1000), source: ids.has(r.source) ? r.source : null,
+    cols: (Array.isArray(r.cols) ? r.cols : []).filter((c) => typeof c?.key === 'string' && ids.has(c.key.split(':')[0])).slice(0, 24).map((c) => ({ key: c.key, head: text(c.head, 30) })) };
 }
 
 // Checks a file or a saved copy before using it. Throws a readable reason.
@@ -203,7 +212,8 @@ export function readDoc(raw, library) {
   run.vary = vs ? { part: v.part, param: v.param, ...Object.fromEntries(['from', 'to', 'count'].filter((k) => Number.isFinite(v[k])).map((k) => [k, v[k]])) } : null;
   if (!seen.has(run.source)) run.source = null;
   const traces = Array.isArray(raw.traces) ? raw.traces.slice(0, kind === 'logic' ? 24 : 6).map((t) => (typeof t === 'string' && seen.has(t.split(':')[0]) ? t : null)) : null;
-  return cleanWires({ ...base, name: String(raw.name || 'Untitled').slice(0, 60), parts, wires, traces, run }, library);
+  const report = kind === 'circuit' && readReport(raw.report, seen);
+  return cleanWires({ ...base, name: String(raw.name || 'Untitled').slice(0, 60), parts, wires, traces, run, ...(report ? { report } : {}) }, library);
 }
 
 export class History {

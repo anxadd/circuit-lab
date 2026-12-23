@@ -1,0 +1,5 @@
+Lexend, copyright 2019 The Lexend Project Authors
+(https://github.com/googlefonts/lexend), under the SIL Open Font License 1.1:
+https://openfontlicense.org
+These files are put inside exported lab reports so the text looks the same on
+computers that don't have the font.

@@ -2,7 +2,7 @@
 // The version and file list are written by `node tools/stamp.js`. Run that
 // after any change, or phones will keep the old copy.
 // stamp:start
-const VERSION = '573ed3e80cf8';
+const VERSION = '1455ccd2db75';
 const FILES = [
  "./",
  "tests/",
@@ -14,6 +14,8 @@ const FILES = [
  "assets/icon-192.png",
  "assets/icon-512.png",
  "assets/icon.svg",
+ "assets/report/Lexend-bold.ttf",
+ "assets/report/Lexend-regular.ttf",
  "editor/document.js",
  "editor/examples.js",
  "editor/geometry.js",
@@ -37,12 +39,16 @@ const FILES = [
  "index.html",
  "logic/sim.js",
  "manifest.webmanifest",
+ "output/docx.js",
  "output/files.js",
  "output/logic-panel.js",
  "output/panel.js",
  "output/plot.js",
+ "output/report-dialog.js",
+ "output/report.js",
  "output/tables.js",
  "output/traces.js",
+ "output/zip.js",
  "parts/ammeter.js",
  "parts/bjt-common.js",
  "parts/bjt-npn.js",
@@ -107,6 +113,7 @@ const FILES = [
  "tests/engine.test.js",
  "tests/index.html",
  "tests/kit.js",
+ "tests/report.test.js",
  "tests/spice-cases.js",
  "tests/spice-reference.js",
  "tests/spice.test.js",
