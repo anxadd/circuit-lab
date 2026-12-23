@@ -15,6 +15,16 @@ const MAX_STEPS = 100000;
 
 const fmtT = (t) => (t === 0 ? 'At the start' : `At t = ${Number((t * 1000).toPrecision(5))} ms`);
 
+// In a time run a part may leave its working range for a moment, such as while
+// the supply comes up. Say so, since its reading there means nothing.
+function rangeNotes(c, parts) {
+  return c.parts.filter((p) => p.def.outOfRange).flatMap((p) => {
+    const r = parts[p.id], n = r.v.length;
+    for (let k = 0; k < n; k++) { const why = p.def.outOfRange(p.params, { pinV: r.pinV.map((v) => (v ? v[k] : 0)), pinI: r.pinI.map((i) => i[k]) }); if (why) return [`For part of this run, ${p.id} ${why}`]; }
+    return [];
+  });
+}
+
 // Generator: yields progress from 0 to 1, returns the result. That lets the
 // page stay responsive and lets the user cancel.
 export function* timeRun(netlist, library, opts) {
@@ -67,7 +77,7 @@ export function* timeRun(netlist, library, opts) {
       const held = (l) => {
         const p = l.part; s.part = p;
         if (p.def.states) return p.def.held ? p.def.held(p.params, x0.subarray(p.state, p.state + p.def.states), l) : x0[p.state];
-        return p.def.level ? p.def.level(s, p.params) : 0;
+        return p.def.level ? p.def.level(s, p.params, l) : 0;
       };
       checkJump(c, held, held, fmtT(time));
     }
@@ -147,7 +157,7 @@ export function* timeRun(netlist, library, opts) {
     const main = mainOf(p.def), a = at(main.v[0]), b = main.v[1] == null ? null : at(main.v[1]);
     parts[p.id] = { v: t.map((_, j) => (a ? a[j] : 0) - (b ? b[j] : 0)), i: I[k][main.i], pinI: I[k], pinV: p.pins.map((_, q) => at(q)), wired: p.wired, extra: E[k] };
   });
-  return { kind: 'time', t, nodes, parts, notes: [...c.notes, ...ratingNotes(c, parts)], steps };
+  return { kind: 'time', t, nodes, parts, notes: [...c.notes, ...ratingNotes(c, parts), ...rangeNotes(c, parts)], steps };
 }
 
 export function solveTime(netlist, library, opts) {

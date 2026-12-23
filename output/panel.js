@@ -106,7 +106,7 @@ export class Panel {
     const s = (c, y, unit) => ({ name: c.trace.name, color: c.trace.color, x: res.fine.f, y, unit });
     const panes = [];
     if (ratio.length) panes.push(db ? { label: 'Gain', unit: 'dB', plain: true, series: ratio.map((c) => s(c, c.db, 'dB')) } : { label: 'Gain', unit: '', plain: true, fromZero: true, series: ratio.map((c) => s(c, c.gain, '')) });
-    if (other.length) { const u = other[0].trace.unit; panes.push({ label: `${u === 'A' ? 'Current' : 'Voltage'} for 1 ${this.inUnit} in`, unit: u, fromZero: true, series: other.map((c) => s(c, c.gain, u)) }); }
+    for (const u of new Set(other.map((c) => c.trace.unit))) panes.push({ label: `${QUANTITY[u]} for 1 ${this.inUnit} in`, unit: u, plain: u === 'rpm', fromZero: true, series: other.filter((c) => c.trace.unit === u).map((c) => s(c, c.gain, u)) });
     const ph = cols.flatMap((c) => c.phase).filter(Number.isFinite);
     if (ph.length) {
       let lo = Math.floor((Math.min(...ph) + 0.01) / 45) * 45, hi = Math.ceil((Math.max(...ph) - 0.01) / 45) * 45;

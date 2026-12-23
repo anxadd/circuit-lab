@@ -21,6 +21,12 @@ import pnp from './bjt-pnp.js';
 import nmos from './nmos.js';
 import pmos from './pmos.js';
 import opamp from './opamp.js';
+import motor from './dc-motor.js';
+import pot from './potentiometer.js';
+import thermistor from './thermistor.js';
+import rtd from './rtd.js';
+import lm35 from './lm35.js';
+import strain from './strain-gauge.js';
 
 // Logic parts
 import sw from './logic/switch-input.js';
@@ -43,6 +49,6 @@ import counter from './logic/counter.js';
 import mux from './logic/mux.js';
 import decoder from './logic/decoder.js';
 
-export const PARTS = [resistor, capacitor, inductor, transformer, transformerCT, voltageDC, voltageSignal, currentDC, currentSignal, ground, voltmeter, ammeter, scope, diode, zener, led, npn, pnp, nmos, pmos, opamp];
+export const PARTS = [resistor, capacitor, inductor, transformer, transformerCT, voltageDC, voltageSignal, currentDC, currentSignal, ground, voltmeter, ammeter, scope, diode, zener, led, npn, pnp, nmos, pmos, opamp, motor, pot, thermistor, rtd, lm35, strain];
 export const LOGIC_PARTS = [sw, clock, constant, lamp, sevenSegment, and, or, not, nand, nor, xor, xnor, dff, jk, tff, sr, counter, mux, decoder];
 export const LIBRARY = Object.fromEntries([...PARTS, ...LOGIC_PARTS].map((p) => [p.type, p]));

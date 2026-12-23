@@ -292,7 +292,7 @@ const app = {
     }
     const now = this.sim?.state()[p.id];
     if (now) kids.push(facts(Object.entries(now.pins).map(([k, v]) => [k, show(v)])));
-    if (r) kids.push(facts([['Voltage', format(r.v, 'V')], ['Current', format(r.i, 'A')], [r.power < -1e-15 ? 'Supplies' : 'Uses', format(Math.abs(r.power), 'W')], ...traceList({ parts: [p] }, LIBRARY).filter((t) => t.probe && !t.meter).map((t) => [t.probe.name, format(readTrace(t, this.result.parts), t.unit)]), ...(def.facts?.(p.params, r) || [])]));
+    if (r) kids.push(facts([['Voltage', format(r.v, 'V')], ['Current', format(r.i, 'A')], [r.power < -1e-15 ? 'Supplies' : 'Uses', format(Math.abs(r.power), 'W')], ...traceList({ parts: [p] }, LIBRARY).filter((t) => t.probe && !t.meter).map((t) => [t.probe.name, format(readTrace(t, this.result.parts), t.unit)]), ...(def.facts?.(p.params, r) || []).map(([k, v]) => [k, typeof v === 'object' ? format(v.n, v.unit) : v])]));
     box.replaceChildren(...kids);
   },
 
@@ -502,6 +502,7 @@ const app = {
       h('Semiconductors'), p('Diodes and transistors use the same equations as SPICE at 27 °C, without capacitance or switching delay. Phasor and Sweep treat them as linear around the DC point.'),
       p('An op-amp has a gain that falls with frequency and hard output limits, but no slew rate or offset. A perfectly symmetrical oscillator has nothing to kick it off, so give one capacitor a starting voltage.'),
       h('Logic circuits'), p('A separate kind of sheet, from New logic circuit in the menu. Signals are 0, 1 or ? for unknown. All gates have the same tiny delay, so real chips can glitch where this one doesn’t.'),
+      h('Motors and sensors'), p('The motor links its current to its speed, with friction, inertia and a load that can stall it. Sensors use their published equations; Vary draws their curves. The LM35 refuses supplies or loads it isn’t rated for.'),
       h('Ideal parts'), p('Meters don’t load the circuit. Batteries have no internal resistance, and capacitors and inductors have no losses. Real lab readings will differ a little.'),
       h('Values'), p('Type 4.7k, 4k7, 10u or 2.2M. Small m is milli and capital M is mega.'),
       h('When it refuses'), p('If a circuit has no single answer, you get the reason and the parts are marked in red. The app never fills in a guess.'));

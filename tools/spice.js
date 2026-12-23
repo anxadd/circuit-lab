@@ -9,7 +9,7 @@ import { cases } from '../tests/spice-cases.js';
 const dir = mkdtempSync(join(tmpdir(), 'spice-')), out = {};
 const version = execFileSync('ngspice', ['-v'], { encoding: 'utf8' }).match(/ngspice-\S+/)[0];
 for (const c of cases) {
-  const names = Object.keys(c.read), tight = c.mode === 'time' ? '.options reltol=1e-5 abstol=1e-11 vntol=1e-7 method=gear' : '.options reltol=1e-7 abstol=1e-15 vntol=1e-10';
+  const names = Object.keys(c.read), tight = c.loose ? '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 method=gear' : c.mode === 'time' ? '.options reltol=1e-5 abstol=1e-11 vntol=1e-7 method=gear' : '.options reltol=1e-7 abstol=1e-15 vntol=1e-10';
   let ctl;
   if (c.mode === 'dc') ctl = `op\n${names.map((n) => `let r_${n} = ${c.read[n][0]}\nprint r_${n}`).join('\n')}`;
   else if (c.mode === 'ac') ctl = `ac lin 1 ${c.f} ${c.f}\n${names.map((n) => `let r_${n} = ${c.read[n][0]}\nprint r_${n}`).join('\n')}`;

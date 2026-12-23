@@ -97,3 +97,16 @@ test('Stage 4 drawing', 'Changing the number of inputs keeps the wires on their 
   const n = relocate(d, LIB, 'AND1', { params: { inputs: 4 } }), p = toNetlist(n, LIB).netlist.parts, g = p.find((q) => q.id === 'AND1'), s = p.find((q) => q.id === 'S1'); ok(g.nodes.length === 5 && g.nodes[1] === s.nodes[0] && new Set(g.nodes).size === 5, JSON.stringify(g.nodes));
 });
 test('Stage 4 drawing', 'Files that mix logic and ordinary parts are refused', () => { const a = addPart(emptyDoc('logic'), LIB, 'and', 0, 0).doc, b = addPart(emptyDoc(), LIB, 'resistor', 9, 0).doc; let msg = ''; try { readDoc({ ...a, parts: [...a.parts, ...b.parts] }, LIB); } catch (e) { msg = e.message; } ok(/mixes/.test(msg), msg); ok(readDoc(JSON.parse(JSON.stringify(a)), LIB).kind === 'logic', 'kind lost'); });
+
+// Which pins share a node, by name, so two drawings can be compared
+const joins = (d) => { const m = {}; for (const p of toNetlist(d, LIB).netlist.parts) p.nodes.forEach((n, k) => { if (n != null) (m[n] ||= []).push(`${p.id}.${pinDefs(LIB[p.type], p.params)[k].name}`); }); return JSON.stringify(Object.values(m).filter((x) => x.length > 1).map((x) => x.sort().join(' ')).sort()); };
+test('Stage 4 drawing', 'Turning or resizing any part in any example never makes or breaks a connection', () => {
+  let done = 0, declined = 0;
+  for (const e of EXAMPLES) { const d = e.build(), was = joins(d);
+    for (const p of d.parts) {
+      const sizes = LIB[p.type].params.find((s) => /^(inputs|size)$/.test(s.key));
+      const tries = [1, 2, 3].map((k) => ({ rot: (p.rot + k) & 3 })).concat((sizes?.choices || []).filter(([v]) => v > Number(p.params[sizes.key])).map(([v]) => ({ params: { ...p.params, [sizes.key]: v } })));
+      for (const t of tries) { const m = relocate(d, LIB, p.id, t); if (!m) { declined++; continue; } done++; ok(joins(m) === was, `${d.name}: ${p.id} ${JSON.stringify(t)}\n${was}\n${joins(m)}`); }
+    } }
+  ok(done > 200 && declined < done * 0.15, `${done} done, ${declined} declined`);
+});

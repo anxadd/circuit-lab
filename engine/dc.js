@@ -3,6 +3,7 @@ import { Circuit } from './circuit.js';
 import { checkWiring } from './checks.js';
 import { Stamper, solvePoint, pinCurrents } from './solve.js';
 import { checkRests } from './stability.js';
+import { SolveError } from './errors.js';
 
 // The voltage and current that stand for a part in tables. Two-pin parts don't
 // need to say; others give main: {v: [pin, pin], i: pin}.
@@ -59,5 +60,9 @@ export function solveDC(netlist, library) {
     if (n) notes.push(`${p.id} ${n}`);
   }
   const snap = snapshot(s);
+  for (const p of c.parts) {
+    const why = p.def.outOfRange?.(p.params, snap.parts[p.id]);
+    if (why) throw new SolveError('out-of-range', `${p.id} ${why}`, [p.id]);
+  }
   return { kind: 'dc', ...snap, notes: [...notes, ...ratingNotes(c, snap.parts)] };
 }

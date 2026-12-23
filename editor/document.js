@@ -95,6 +95,14 @@ export function relocate(doc, library, id, to) {
     const a = moved.get(key(...w[0])), b = moved.get(key(...w[w.length - 1]));
     if (!a && !b) stay.push(w); else redo.push([a || w[0], b || w[w.length - 1]]);
   }
+  // Dropping a part onto a wire is how you connect it. Turning or resizing one
+  // must never connect anything new, so wires in the way are moved aside.
+  if (to.x == null) {
+    const pins = new Set(now.map((p) => key(...p)));
+    const far = d.wires.flatMap((w) => [w[0], w[w.length - 1]]).filter((e) => !moved.has(key(...e)));
+    if (far.some((e) => pins.has(key(...e))) || [...fixed].some((k) => pins.has(k) && !before.some((p) => key(...p) === k))) return null;
+    for (const w of [...stay]) if (walk(w).some((c) => pins.has(key(...c)))) { stay.splice(stay.indexOf(w), 1); redo.push([w[0], w[w.length - 1]]); }
+  }
   d.wires = stay;
   for (const [a, b] of redo) {
     if (a[0] === b[0] && a[1] === b[1]) continue;

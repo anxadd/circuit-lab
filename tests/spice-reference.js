@@ -164,5 +164,32 @@ export const reference = {
    -1.625364,
    -0.01353218
   ]
+ },
+ "DC motor running freely on 12 V": {
+  "speed": 238.0952380952,
+  "i": 0.04761904761905
+ },
+ "DC motor starting up on 12 V": {
+  "speed": [
+   5.490551,
+   42.62199,
+   107.4444,
+   171.59,
+   229.3238
+  ],
+  "i": [
+   3.753987,
+   5.134329,
+   3.549849,
+   1.830651,
+   0.2827848
+  ]
+ },
+ "Motor on a 1 kHz MOSFET drive with a flyback diode": {
+  "speed": [
+   17.975,
+   34.0345,
+   51.56546
+  ]
  }
 };

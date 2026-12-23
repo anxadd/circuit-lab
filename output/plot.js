@@ -52,7 +52,7 @@ export function drawChart(ctx, w, h, spec, { title = false } = {}) {
   layout.toX = (p) => { const v = x0 + ((p - left) / (right - left)) * (x1 - x0); return X.log ? 10 ** v : v; };
   layout.px = px;
   const xt = X.log ? logTicks(X.min, X.max, right - left) : { major: niceTicks(X.min, X.max, Math.max(3, (right - left) / 80)), minor: [] };
-  const [xs, xp] = X.log || /^(°C|%|)$/.test(X.unit) ? [1, ''] : scaleFor(Math.max(Math.abs(X.min), Math.abs(X.max)));
+  const [xs, xp] = X.log || /^(°C|%|µε|: 1|)$/.test(X.unit) ? [1, ''] : scaleFor(Math.max(Math.abs(X.min), Math.abs(X.max)));
 
   spec.panes.forEach((pane, i) => {
     const t = top + i * (ph + gap) + gap, b = t + ph, [lo, hi] = yRange(pane);

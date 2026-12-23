@@ -17,7 +17,7 @@ export function traceList(doc, library) {
 }
 
 // What each unit is called on a graph
-export const QUANTITY = { V: 'Voltage', A: 'Current', rpm: 'Speed' };
+export const QUANTITY = { V: 'Voltage', A: 'Current', rpm: 'Speed', 'N·m': 'Torque' };
 
 // Reads one value from a part's result: a number, or a phasor.
 // Returns null when the part, or that scope channel, isn't wired.
