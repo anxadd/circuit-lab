@@ -36,7 +36,7 @@ export const EXAMPLES = [
     b.probe(mm, '14a', '-b17'); return b.done();
   } },
   { name: 'KCL lab', mine: true, about: 'Your KCL lab: five resistors, five ammeters.', build() {
-    const b = builder('KCL lab'), ps = b.put('supply', -33, -7, { v: 22, limit: 1 }), m = [1, 2, 3, 4, 5].map((_, k) => b.put('panel', -15 + k * 11, -19, { kind: 'ma' }));
+    const b = builder('KCL lab'), ps = b.put('supply', -33, -7, { v: 22, limit: 1 }), m = [1, 2, 3, 4, 5].map((_, k) => b.put('panel', -11 + k * 10.2, -17, { kind: 'ma' }));
     b.wire(`${ps}:0`, '+b1', RED); b.wire('+b2', '+t2', RED); b.wire(`${ps}:1`, '-b1', BLACK); b.wire('+t3', '2j', RED);
     b.bend('resistor', '2h', '7h', { r: 323.3 }); b.probe(m[0], '7i', '10i');
     b.probe(m[1], '10f', '10e'); b.bend('resistor', '10c', '15c', { r: 329 });
@@ -45,7 +45,7 @@ export const EXAMPLES = [
     b.bend('resistor', '7c', '2c', { r: 325 }); b.probe(m[4], '15e', '7e'); b.wire('2a', '-b3', BLACK); return b.done(LAB(3, 'Current', '10, 12, 14, 16, 18, 20, 22', [1, 2, 3, 4, 5].map((k) => ({ key: `AM${k}:p0`, head: `I${k}` }))));
   } },
   { name: 'KVL lab', mine: true, about: 'Your KVL lab: a voltmeter on every resistor.', build() {
-    const b = builder('KVL lab'), ps = b.put('supply', -33, -7, { v: 6, limit: 1 }), v = [1, 2, 3, 4, 5].map((_, k) => b.put('panel', -15 + k * 11, -19, { kind: 'v' })), a = b.put('panel', -18, 18, { kind: 'ma' });
+    const b = builder('KVL lab'), ps = b.put('supply', -33, -7, { v: 6, limit: 1 }), v = [1, 2, 3, 4, 5].map((_, k) => b.put('panel', -11 + k * 10.2, -17, { kind: 'v' })), a = b.put('panel', 40, -17, { kind: 'ma' });
     b.wire(`${ps}:0`, '+b1', RED); b.wire('+b2', '+t2', RED); b.wire(`${ps}:1`, '-b1', BLACK); b.probe(a, '+t3', '2j');
     b.bend('resistor', '2h', '8h', { r: 2174 }); b.probe(v[0], '2i', '8i');
     b.wire('8f', '8e', YELLOW); b.bend('resistor', '8c', '14c', { r: 975 }); b.probe(v[1], '8d', '14d');
@@ -91,7 +91,7 @@ export const EXAMPLES = [
     const b = builder('Counting display'); const ps = b.put('supply', -33, -7, { v: 5, limit: 1 });
     b.wire(`${ps}:0`, '+b1', RED); b.wire(`${ps}:1`, '-b1', BLACK); b.big(); b.wire('+b2', '+t2', RED); b.wire('-b2', '-t2', BLACK);
     // Button with a pull-down
-    b.plug('button', '3d'); b.wire('3a', '+b3', RED); b.bend('resistor', '5a', '-b7', { r: 10000 }); b.wire('5e', '10d', YELLOW);
+    b.plug('button', '3d'); b.wire('3a', '+b3', RED); b.bend('resistor', '5b', '-b7', { r: 10000 }); b.wire('5e', '10d', YELLOW);
     // Counter: pin 1 in 9e, so 9-16; clear itself at 10 with an AND of Q1 and Q3 through a NAND
     b.plug('hc161', '9e'); b.wire('16a', '-b13', BLACK); b.wire('9j', '+t7', RED); b.wire('15d', '+b12', RED); b.wire('15j', '+t13', RED); b.wire('16j', '+t14', RED);
     b.plug('hc00', '19e'); b.wire('25a', '-b21', BLACK); b.wire('19j', '+t16', RED); b.wire('19b', '12i', BLUE); b.wire('20b', '14j', BLUE); b.wire('21a', '9a', WHITE);
@@ -111,7 +111,7 @@ export const EXAMPLES = [
   } },
   { name: 'Logic gates', about: 'Two buttons into AND, OR and XOR, with an LED on each.', build() {
     const b = builder('Logic gates'), ps = b.put('supply', -33, -7, { v: 5, limit: 0.5 }); b.wire(`${ps}:0`, '+b1', RED); b.wire(`${ps}:1`, '-b1', BLACK); b.big(); b.wire('+b2', '+t2', RED); b.wire('-b2', '-t2', BLACK);
-    b.plug('button', '2d'); b.plug('button', '7d'); b.wire('2a', '+b3', RED); b.wire('7a', '+b6', RED); b.bend('resistor', '4a', '-b4', { r: 10000 }); b.bend('resistor', '9a', '-b9', { r: 10000 });
+    b.plug('button', '2d'); b.plug('button', '7d'); b.wire('2a', '+b3', RED); b.wire('7a', '+b6', RED); b.bend('resistor', '4b', '-b4', { r: 10000 }); b.bend('resistor', '9b', '-b9', { r: 10000 });
     ['hc08', 'hc32', 'hc86'].forEach((c, k) => { const x = 13 + k * 12, r = Math.round((x - 3) * 0.82); b.plug(c, `${x}e`); b.wire(`${x + 6}a`, `-b${r + 6}`, BLACK); b.wire(`${x}j`, `+t${r}`, RED); b.wire(k ? `${x - 12}c` : '4e', `${x}d`, YELLOW); b.wire(k ? `${x - 11}c` : '9e', `${x + 1}d`, BLUE); b.bend('resistor', `${x + 2}b`, `${x + 8}b`, { r: 330 }); b.bend('led', `${x + 8}d`, `${x + 9}d`, { colour: ['red', 'green', 'blue'][k] }); b.wire(`${x + 9}a`, `-b${r + 9}`, BLACK); });
     return b.done();
   } },

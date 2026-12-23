@@ -1,6 +1,6 @@
 // Solves DC again and again while one setting of one part changes. Gives diode
 // curves, transistor curves and sensor characteristics.
-import { solveDC } from './dc.js';
+import { solveDC } from './settle.js';
 import { SolveError } from './errors.js';
 
 export function vary(netlist, library, { part, param, from, to, count = 101 }) {

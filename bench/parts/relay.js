@@ -1,5 +1,5 @@
 import { box, plastic, tin, decal, FONT, T } from '../kit.js';
-import { relay } from '../chips.js';
+import relay from '../../parts/chips/relay.js';
 
 export default {
   type: 'relay', name: 'Relay, 5 V', prefix: 'K', group: 'Outputs', about: 'A small current switches a big one', plugs: true, params: [], label: () => '', engine: relay,

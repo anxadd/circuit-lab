@@ -13,9 +13,10 @@
 <!-- preload:start -->
 <link rel="modulepreload" href="bench/app.js">
 <link rel="modulepreload" href="bench/board.js">
-<link rel="modulepreload" href="bench/chips.js">
+<link rel="modulepreload" href="bench/digits.js">
 <link rel="modulepreload" href="bench/electric.js">
 <link rel="modulepreload" href="bench/examples.js">
+<link rel="modulepreload" href="bench/group.js">
 <link rel="modulepreload" href="bench/keep.js">
 <link rel="modulepreload" href="bench/kit.js">
 <link rel="modulepreload" href="bench/labs.js">
@@ -69,29 +70,55 @@
 <link rel="modulepreload" href="bench/parts/to220.js">
 <link rel="modulepreload" href="bench/parts/transistor.js">
 <link rel="modulepreload" href="bench/parts/zener.js">
+<link rel="modulepreload" href="bench/real.js">
 <link rel="modulepreload" href="bench/runner.js">
 <link rel="modulepreload" href="bench/schematic.js">
+<link rel="modulepreload" href="bench/scope-math.js">
 <link rel="modulepreload" href="bench/side.js">
 <link rel="modulepreload" href="bench/stage.js">
 <link rel="modulepreload" href="editor/document.js">
 <link rel="modulepreload" href="editor/geometry.js">
 <link rel="modulepreload" href="editor/router.js">
 <link rel="modulepreload" href="engine/ac-stamper.js">
+<link rel="modulepreload" href="engine/ac.js">
 <link rel="modulepreload" href="engine/checks.js">
 <link rel="modulepreload" href="engine/circuit.js">
 <link rel="modulepreload" href="engine/complex.js">
 <link rel="modulepreload" href="engine/dc.js">
 <link rel="modulepreload" href="engine/errors.js">
+<link rel="modulepreload" href="engine/index.js">
 <link rel="modulepreload" href="engine/live.js">
 <link rel="modulepreload" href="engine/matrix.js">
+<link rel="modulepreload" href="engine/settle.js">
 <link rel="modulepreload" href="engine/solve.js">
 <link rel="modulepreload" href="engine/stability.js">
+<link rel="modulepreload" href="engine/time.js">
+<link rel="modulepreload" href="engine/vary.js">
 <link rel="modulepreload" href="output/files.js">
+<link rel="modulepreload" href="output/report.js">
+<link rel="modulepreload" href="output/traces.js">
 <link rel="modulepreload" href="parts/ammeter.js">
 <link rel="modulepreload" href="parts/bjt-common.js">
 <link rel="modulepreload" href="parts/bjt-npn.js">
 <link rel="modulepreload" href="parts/bjt-pnp.js">
 <link rel="modulepreload" href="parts/capacitor.js">
+<link rel="modulepreload" href="parts/chips/cd4511.js">
+<link rel="modulepreload" href="parts/chips/drawn.js">
+<link rel="modulepreload" href="parts/chips/hc00.js">
+<link rel="modulepreload" href="parts/chips/hc02.js">
+<link rel="modulepreload" href="parts/chips/hc04.js">
+<link rel="modulepreload" href="parts/chips/hc08.js">
+<link rel="modulepreload" href="parts/chips/hc112.js">
+<link rel="modulepreload" href="parts/chips/hc138.js">
+<link rel="modulepreload" href="parts/chips/hc153.js">
+<link rel="modulepreload" href="parts/chips/hc161.js">
+<link rel="modulepreload" href="parts/chips/hc32.js">
+<link rel="modulepreload" href="parts/chips/hc74.js">
+<link rel="modulepreload" href="parts/chips/hc86.js">
+<link rel="modulepreload" href="parts/chips/ne555.js">
+<link rel="modulepreload" href="parts/chips/regulator.js">
+<link rel="modulepreload" href="parts/chips/relay.js">
+<link rel="modulepreload" href="parts/chips/switching.js">
 <link rel="modulepreload" href="parts/current-dc.js">
 <link rel="modulepreload" href="parts/current-signal.js">
 <link rel="modulepreload" href="parts/dc-motor.js">
@@ -186,6 +213,7 @@
     <button id="undo" class="icon" aria-label="Undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
     <button id="redo" class="icon" aria-label="Redo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5l4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h3"/></svg></button>
   </div>
+  <button id="real" hidden title="Parts and meters are slightly off, as in the lab. Press for perfect ones.">Real-world parts</button>
   <button id="update" hidden>Update</button>
   <div class="set">
     <button id="save">Save</button><button id="share">Share</button><button id="draw">Schematic</button><a id="blueprint" href="blueprint.html">Blueprint</a>
@@ -202,6 +230,7 @@
 <div id="dock" role="toolbar" aria-label="Bench tools">
   <button id="partsBtn" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg><span>Parts</span></button>
   <button id="wire" aria-pressed="false" title="Wire (W)"><i id="swatch"></i><span>Wire</span></button>
+  <button id="select" aria-pressed="false" title="Select several (S, or hold Shift)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M12 4h2M18 4h2v4M20 12v2M4 12v2M4 18v2h4M12 20h1M14 13l7 3-3 1.2L16.8 21z"/></svg><span>Select</span></button>
   <button id="play" title="Pause or run (Space)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><span>Pause</span></button>
   <select id="speed" aria-label="Simulation speed"><option value="0.001">1000× slower</option><option value="0.01">100× slower</option><option value="0.1">10× slower</option><option value="1" selected>Real time</option><option value="10">10× faster</option></select>
   <button id="check" aria-pressed="false" title="Find my mistake (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20M10.5 7.5v3.5M10.5 13.4v.1"/></svg><span>Find my mistake</span></button>
@@ -216,6 +245,7 @@
 <aside id="panel" aria-label="Selected part" hidden></aside>
 <div id="note" role="status" hidden></div>
 <div id="tip" hidden></div>
+<div id="box" hidden></div>
 <div id="toast" role="status" hidden></div>
 <div id="menu" role="menu" hidden></div>
 <input id="file" type="file" accept=".json,application/json" hidden>

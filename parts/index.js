@@ -28,6 +28,23 @@ import rtd from './platinum-sensor.js';
 import lm35 from './lm35.js';
 import strain from './strain-gauge.js';
 
+// Real chips, for circuits with volts and amps
+import ne555 from './chips/ne555.js';
+import hc00 from './chips/hc00.js';
+import hc02 from './chips/hc02.js';
+import hc04 from './chips/hc04.js';
+import hc08 from './chips/hc08.js';
+import hc32 from './chips/hc32.js';
+import hc86 from './chips/hc86.js';
+import hc74 from './chips/hc74.js';
+import hc112 from './chips/hc112.js';
+import hc161 from './chips/hc161.js';
+import hc138 from './chips/hc138.js';
+import hc153 from './chips/hc153.js';
+import cd4511 from './chips/cd4511.js';
+import regulator from './chips/regulator.js';
+import relay from './chips/relay.js';
+
 // Logic parts
 import sw from './logic/switch-input.js';
 import clock from './logic/clock.js';
@@ -49,6 +66,6 @@ import counter from './logic/counter.js';
 import mux from './logic/mux.js';
 import decoder from './logic/decoder.js';
 
-export const PARTS = [resistor, capacitor, inductor, transformer, transformerCT, voltageDC, voltageSignal, currentDC, currentSignal, ground, voltmeter, ammeter, scope, diode, zener, led, npn, pnp, nmos, pmos, opamp, motor, pot, thermistor, rtd, lm35, strain];
+export const PARTS = [resistor, capacitor, inductor, transformer, transformerCT, voltageDC, voltageSignal, currentDC, currentSignal, ground, voltmeter, ammeter, scope, diode, zener, led, npn, pnp, nmos, pmos, opamp, motor, pot, thermistor, rtd, lm35, strain, ne555, hc00, hc02, hc04, hc08, hc32, hc86, hc74, hc112, hc161, hc138, hc153, cd4511, regulator, relay];
 export const LOGIC_PARTS = [sw, clock, constant, lamp, sevenSegment, and, or, not, nand, nor, xor, xnor, dff, jk, tff, sr, counter, mux, decoder];
 export const LIBRARY = Object.fromEntries([...PARTS, ...LOGIC_PARTS].map((p) => [p.type, p]));

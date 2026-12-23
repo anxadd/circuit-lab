@@ -1,5 +1,5 @@
 import { to220 } from './to220.js';
-import { regulator } from '../chips.js';
+import regulator from '../../parts/chips/regulator.js';
 import { format } from '../../parts/units.js';
 
 export default {

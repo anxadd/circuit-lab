@@ -1,7 +1,7 @@
 // LM358: two op-amps that work from a single supply
 import { dip } from './dip.js';
 import { opampExtras } from './op.js';
-import { opamp } from '../../chips.js';
+import { opamp } from '../../../parts/chips/switching.js';
 
 export default dip({
   type: 'lm358', title: 'LM358', about: 'Two op-amps, single supply is fine', vcc: 7, gnd: 3, max: 32,

@@ -6,11 +6,12 @@
 // its connections compared with the bench, so a wrong drawing is never shown.
 import { LIBRARY } from '../parts/index.js';
 import { emptyDoc, cleanWires, toNetlist as drawingNet, readDoc } from '../editor/document.js';
-import { pinsOf } from '../editor/geometry.js';
+import { pinsOf, pinDefs, boxDef } from '../editor/geometry.js';
 import * as M from './model.js';
 
 const wave = (p) => ({ wave: p.wave, amp: p.amp, freq: p.freq, phase: 0, offset: p.offset, duty: p.duty });
 const two = (type, params, a = 0, b = 1) => (q) => [{ type, params: params(q.params, q), pins: [a, b] }];
+const whole = (n) => (q, x) => [{ type: x[0].type, params: {}, pins: Array.from({ length: n }, (_, k) => k) }];
 // What each bench part is on paper: [{ type, params, pins }]. `null` leaves it out.
 const PAPER = {
   resistor: two('resistor', (p) => ({ r: p.r })), ceramic: two('capacitor', (p) => ({ c: p.c, v0: 0 })), electrolytic: two('capacitor', (p) => ({ c: p.c, v0: 0 })), inductor: two('inductor', (p) => ({ l: p.l, i0: 0 })),
@@ -20,7 +21,10 @@ const PAPER = {
   transistor: (q, x) => [{ type: x[0].type, params: x[0].params, pins: x[0].nodes }], mosfet: (q, x) => [{ type: 'nmos', params: x[0].params, pins: x[0].nodes }], pot: (q) => [{ type: 'potentiometer', params: { r: q.params.r, pos: q.params.pos }, pins: [0, 2, 1] }],
   ldr: (q, x) => [{ type: 'resistor', params: x[0].params, pins: [0, 1] }], ntc: (q, x) => [{ type: 'resistor', params: x[0].params, pins: [0, 1] }], buzzer: () => [{ type: 'resistor', params: { r: 200 }, pins: [0, 1] }],
   rgb: (q, x) => x.map((e) => ({ type: 'led', params: e.params, pins: e.nodes, tail: e.id.split('.')[1][0].toUpperCase() })), digit: (q, x) => x.filter((e) => e.type === 'led').map((e) => ({ type: 'led', params: e.params, pins: e.nodes, tail: e.id.split('.')[1] })),
-  lm741: (q, x, r) => op(q, r, 2, 2, 2e5, 1e6, [2, 1, 5], ''), lm358: (q, x, r) => [...op(q, r, 1.5, 0.02, 1e5, 7e5, [2, 1, 0], 'A'), ...op(q, r, 1.5, 0.02, 1e5, 7e5, [4, 5, 6], 'B')], scope: null, board: null, fuse: [[0, 1]], switch: (q) => [[1, q.params.side === '1' ? 0 : 2]], button: [[0, 1], [2, 3]],
+  lm741: (q, x, r) => op(q, r, 2, 2, 2e5, 1e6, [2, 1, 5], ''), lm358: (q, x, r) => [...op(q, r, 1.5, 0.02, 1e5, 7e5, [2, 1, 0], 'A'), ...op(q, r, 1.5, 0.02, 1e5, 7e5, [4, 5, 6], 'B')], scope: null, board: null,
+  ne555: whole(8), relay: whole(5), regulator: (q) => [{ type: 'bench-regulator', params: { v: q.params.v }, pins: [0, 1, 2] }],
+  hc00: whole(14), hc02: whole(14), hc04: whole(14), hc08: whole(14), hc32: whole(14), hc86: whole(14), hc74: whole(14), hc112: whole(16), hc161: whole(16), hc138: whole(16), hc153: whole(16), cd4511: whole(16),
+  fuse: [[0, 1]], switch: (q) => [[1, q.params.side === '1' ? 0 : 2]], button: [[0, 1], [2, 3]],
 };
 const op = (q, r, high, low, a, gbw, pins, tail) => { const v = r[q.id]?.pinV, up = v ? v[3] : 12, dn = v ? v[4] : -12; return [{ type: 'opamp', params: { high: Math.max(dn + 0.1, up - high), low: Math.min(up - 0.2, dn + low), a, gbw }, pins, tail }]; };
 const NAME = { 'voltage-dc': 'V', 'voltage-signal': 'VS', ammeter: 'AM', voltmeter: 'VM' };
@@ -45,34 +49,43 @@ export function toSchematic(doc, parts, library, results = {}, volts = () => nul
   const isle = new Map(), top = (n) => { if (!isle.has(n)) isle.set(n, n); while (isle.get(n) !== n) n = isle.get(n); return n; }; for (const p of list) for (const n of p.nets) isle.set(top(p.nets[0]), top(n));
   const out = { ...emptyDoc(), name: doc.name, report: doc.report || null }; let x0 = 0, grounds = 0;
   for (const g of new Set(list.map((p) => top(p.nets[0])))) x0 = draw(list.filter((p) => top(p.nets[0]) === g), volt, out, x0, () => `GND${++grounds}`) + COL;
-  const signal = list.find((p) => p.type === 'voltage-signal'); if (signal) out.run = { ...out.run, mode: 'time', stop: 4 / signal.params.freq };
+  const signal = list.find((p) => p.type === 'voltage-signal'); if (signal) out.run = { ...out.run, mode: 'time', stop: 4 / signal.params.freq }; const beat = rhythm(list); if (beat) { const t = list.find((p) => p.type === 'chip-555'), c = list.find((p) => p.type === 'capacitor' && p.nets.includes(t.nets[1])); out.run = { ...out.run, mode: 'time', stop: beat }; out.traces = [`${t.id}:p0`, ...(c ? [`${c.id}:v`] : [])]; }
   const done = readDoc(cleanWires(out, LIBRARY), LIBRARY); same(done, list); return { doc: done, notes };
 }
 
+// Chips get a band of their own just above the ground line, with every signal
+// line above them. Each pin leaves sideways on its own column, so no two wires
+// ever lie on top of each other.
 function draw(list, volt, out, x0, ground) {
   const source = list.find((p) => p.type === 'voltage-dc') || list.find((p) => p.type === 'voltage-signal'), home = source ? source.nets[1] : list[0].nets.at(-1), chainable = list.filter((p) => p.nets.length === 2), wide = list.filter((p) => p.nets.length > 2), forced = new Set([home]);
   let chains, joints;
   for (;;) {
-    const use = new Map(); for (const p of list) for (const n of p.nets) use.set(n, (use.get(n) || 0) + 1); joints = new Set([...use].filter(([n, k]) => k !== 2 || forced.has(n) || wide.some((p) => p.nets.includes(n))).map(([n]) => n)); chains = []; const seen = new Set(); let loop = null;
+    const use = new Map(); for (const p of list) for (const n of p.nets) use.set(n, (use.get(n) || 0) + 1); joints = new Set([...use].filter(([n, k]) => (k !== 2 && !(k === 1 && wide.some((p) => chip(p) && p.nets.includes(n)))) || forced.has(n) || (k > 1 && wide.some((p) => p.nets.includes(n)))).map(([n]) => n)); chains = []; const seen = new Set(); let loop = null;
     const follow = (p, from) => { const c = { from, parts: [] }; let at = from; while (p && !seen.has(p)) { seen.add(p); at = p.nets[0] === at ? p.nets[1] : p.nets[0]; c.parts.push([p, at]); p = joints.has(at) ? null : chainable.find((q) => !seen.has(q) && q.nets.includes(at)); } c.to = at; return c; };
     for (const p of chainable) if (!seen.has(p)) { const start = p.nets.find((n) => joints.has(n)); if (start != null) { const c = follow(p, start); chains.push(c); if (c.to === c.from) loop = c; } }
     if (!loop) { const rest = chainable.find((p) => !seen.has(p)); if (!rest) break; forced.add(rest.nets[0]); continue; }
     const s = loop.parts.findIndex(([p]) => /^voltage/.test(p.type)); forced.add(loop.parts[Math.min(loop.parts.length - 2, Math.max(0, s))][1]);
   }
-  const rail = [...joints].sort((a, b) => (a === home ? 1e-9 : 0) - (b === home ? 1e-9 : 0) + volt.get(b) - volt.get(a)), lv = new Map(rail.map((n, k) => [n, k])), gap = rail.map(() => GAP);
-  const cols = []; for (const c of chains) { let { from, to, parts } = c; if (lv.get(from) > lv.get(to)) { parts = parts.map(([p], k) => [p, k ? parts[k - 1][1] : from]).reverse(); [from, to] = [to, from]; } const a = lv.get(from); cols.push({ a, b: lv.get(to), parts, src: parts.some(([p]) => /^voltage/.test(p.type)) }); gap[a] = Math.max(gap[a], parts.length * 5 + 3); }
-  for (const p of wide) cols.push({ a: Math.min(rail.length - 2, ...p.nets.map((n) => lv.get(n))), b: 99, wide: p }); if (rail.length < 2) gap[0] = 10;
-  cols.sort((p, q) => (q.src || 0) - (p.src || 0) || p.a - q.a || p.b - q.b); const Y = [0]; for (let k = 1; k < rail.length; k++) Y[k] = Y[k - 1] + gap[k - 1]; const reach = rail.map(() => []), wire = (...w) => out.wires.push(w), touch = (n, x) => { reach[lv.get(n)].push(x); return Y[lv.get(n)]; };
+  const chips = wide.filter(chip), rank = new Map(), feeds = new Set(list.filter((p) => p.type === 'voltage-dc').map((p) => p.nets[0])); chips.forEach((p) => { const at = pinDefs(LIBRARY[p.type], p.params), s = (k) => Math.sign(at[k].x); p.nets.map((n, k) => k).sort((i, j) => s(i) - s(j) || (at[i].y - at[j].y) * (s(i) || 1)).forEach((k) => { const n = p.nets[k]; if (!rank.has(n)) rank.set(n, rank.size); }); });
+  const byVolt = (a, b) => (a === home ? 1e-9 : 0) - (b === home ? 1e-9 : 0) + volt.get(b) - volt.get(a), place = (n) => (n === home ? 1e9 : feeds.has(n) ? -1 : rank.get(n) ?? rank.size);
+  const rail = [...joints].sort(chips.length ? (a, b) => place(a) - place(b) || byVolt(a, b) : byVolt), lv = new Map(rail.map((n, k) => [n, k])), least = chips.length ? 2 : GAP, gap = rail.map(() => least);
+  const cols = []; for (const c of chains) { let { from, to, parts } = c; if (lv.get(from) > lv.get(to)) { parts = parts.map(([p], k) => [p, k ? parts[k - 1][1] : from]).reverse(); [from, to] = [to, from]; } let a = lv.get(from), b = lv.get(to), g = a; if (chips.length) { const low = b === rail.length - 1 && !(a === 0 && /^voltage/.test(parts[0][0].type)); g = low ? Math.max(a, b - 1) : a; } cols.push({ a, b, g, parts, src: parts.some(([p]) => /^voltage/.test(p.type)) }); gap[g] = Math.max(gap[g], parts.length * 5 + 3); }
+  const band = Math.max(0, rail.length - 2); for (const p of wide) { const [, t, , b] = LIBRARY[p.type].box ? boxDef(LIBRARY[p.type], p.params) : [0, -2, 0, 2], a = chips.length ? band : Math.min(band, ...p.nets.map((n) => lv.get(n))); gap[a] = Math.max(gap[a], b - t + 4); cols.push({ a, g: a, b: 99, wide: p, top: t, tall: b - t }); } if (rail.length < 2) gap[0] = Math.max(gap[0], 10);
+  cols.sort((p, q) => (q.src || 0) - (p.src || 0) || (chips.length ? !!q.wide - !!p.wide : 0) || p.a - q.a || p.b - q.b); const Y = [0]; for (let k = 1; k < rail.length; k++) Y[k] = Y[k - 1] + gap[k - 1]; const reach = rail.map(() => []), wire = (...w) => out.wires.push(w), touch = (n, x) => { reach[lv.get(n)].push(x); return Y[lv.get(n)]; };
   let x = x0;
   for (const c of cols) {
     if (c.wide) {
-      const p = c.wide, a = Math.max(0, c.a), y = Y[a] + Math.floor(gap[a] / 2); x += 3; const part = { id: p.id, type: p.type, x, y, rot: 0, params: p.params }; out.parts.push(part); let left = 0, right = 0;
-      pinsOf(part, LIBRARY[p.type]).forEach(([px, py], k) => { const dx = px - x, dy = py - y, yn = Y[lv.get(p.nets[k])]; if (Math.abs(dy) === 2 && Math.sign(yn - y) === Math.sign(dy)) { touch(p.nets[k], px); wire([px, py], [px, yn]); return; } const sx = dx === -2 ? x - 3 - left++ : x + 4 + right++, bend = Math.abs(dy) === 2 ? [[px, py + Math.sign(dy)], [sx, py + Math.sign(dy)]] : [[sx, py]]; touch(p.nets[k], sx); wire([px, py], ...bend, [sx, yn]); });
-      x += 7 + COL - 4; continue;
+      const p = c.wide, a = c.a, def = LIBRARY[p.type], [bl, bt, br, bb] = boxDef(def, p.params), y = chip(p) ? Y[a] + Math.floor((gap[a] - c.tall) / 2) - c.top : Y[a] + Math.floor(gap[a] / 2), at = pinDefs(def, p.params);
+      const side = p.nets.map((n, k) => { if (!lv.has(n)) return ''; const dy = at[k].y; if (dy === bt || dy === bb) return Math.sign(Y[lv.get(n)] - y) === Math.sign(dy) ? 'v' : at[k].x < 0 ? 'l' : 'r'; return at[k].x < 0 ? 'l' : 'r'; });
+      // Lines that go up take the outer columns from the bottom pin up, so they don't cross their neighbours
+      const order = (s) => { const all = side.map((q, k) => k).filter((k) => side[k] === s), up = all.filter((k) => Y[lv.get(p.nets[k])] < y).sort((i, j) => at[i].y - at[j].y), dn = all.filter((k) => !up.includes(k)).sort((i, j) => at[j].y - at[i].y); return chip(p) ? [...dn, ...up] : all; }, L = order('l'), R = order('r');
+      x += Math.max(3, chip(p) ? L.length - bl + 2 : 0); const part = { id: p.id, type: p.type, x, y, rot: 0, params: p.params }; out.parts.push(part);
+      pinsOf(part, def).forEach(([px, py], k) => { if (!side[k]) return; const dy = at[k].y, yn = Y[lv.get(p.nets[k])]; if (side[k] === 'v') { touch(p.nets[k], px); wire([px, py], [px, yn]); return; } const sx = side[k] === 'l' ? x + bl - 1 - L.indexOf(k) : x + (chip(p) ? br + 1 : 4) + R.indexOf(k), ends = dy === bt || dy === bb, bend = ends ? [[px, py + Math.sign(dy)], [sx, py + Math.sign(dy)]] : [[sx, py]]; touch(p.nets[k], sx); wire([px, py], ...bend, [sx, yn]); });
+      x += chip(p) ? br + R.length + 3 : 3 + COL; continue;
     }
-    const ya = Y[c.a], yb = Y[c.b], total = c.parts.length * 5 - 1; let y = ya + Math.max(1, Math.floor((gap[c.a] - total) / 2)); reach[c.a].push(x); reach[c.b].push(x); let last = ya;
-    for (const [p, entry] of c.parts.map(([p, n]) => [p, n])) {
-      const lower = entry, topPin = p.nets[0] === lower ? 1 : 0; let part; for (let rot = 0; rot < 4; rot++) { const t = { id: p.id, type: p.type, x: 0, y: 0, rot, params: p.params }, q = pinsOf(t, LIBRARY[p.type]); if (q[0][0] === q[1][0] && q[topPin][1] < q[1 - topPin][1]) { part = { ...t, x: x - q[0][0], y: y - q[topPin][1] }; break; } }
+    const ya = Y[c.a], yb = Y[c.b], total = c.parts.length * 5 - 1; let y = Y[c.g] + Math.max(1, Math.floor((gap[c.g] - total) / 2)); reach[c.a].push(x); reach[c.b].push(x); let last = ya;
+    for (const [p, entry] of c.parts) {
+      const topPin = p.nets[0] === entry ? 1 : 0; let part; for (let rot = 0; rot < 4; rot++) { const t = { id: p.id, type: p.type, x: 0, y: 0, rot, params: p.params }, q = pinsOf(t, LIBRARY[p.type]); if (q[0][0] === q[1][0] && q[topPin][1] < q[1 - topPin][1]) { part = { ...t, x: x - q[0][0], y: y - q[topPin][1] }; break; } }
       out.parts.push(part); const q = pinsOf(part, LIBRARY[p.type]); wire([x, last], [x, q[topPin][1]]); last = q[1 - topPin][1]; y = last + 1;
     }
     wire([x, last], [x, yb]); x += COL;
@@ -83,7 +96,14 @@ function draw(list, volt, out, x0, ground) {
 
 // Does the drawing connect exactly what the bench connects?
 function same(doc, list) {
-  const { netlist } = drawingNet(doc, LIBRARY), at = new Map(netlist.parts.map((p) => [p.id, p.nodes])), ab = new Map(), ba = new Map();
+  const { netlist } = drawingNet(doc, LIBRARY), at = new Map(netlist.parts.map((p) => [p.id, p.nodes])), ab = new Map(), ba = new Map(), use = new Map();
+  for (const p of list) for (const n of p.nets) use.set(n, (use.get(n) || 0) + 1);
   const islands = doc.parts.filter((p) => p.type === 'ground').length;
-  for (const p of list) p.nets.forEach((n, k) => { const m = at.get(p.id)?.[k]; if (m == null || (ab.has(n) && ab.get(n) !== m) || (ba.has(m) && ba.get(m) !== n && !(m === '0' && islands > 1))) throw new Error('This circuit is too tangled to draw cleanly, so no drawing was made.'); ab.set(n, m); ba.set(m, n); });
+  for (const p of list) p.nets.forEach((n, k) => { const m = at.get(p.id)?.[k]; if (m == null && chip(p) && use.get(n) === 1) return; if (m == null || (ab.has(n) && ab.get(n) !== m) || (ba.has(m) && ba.get(m) !== n && !(m === '0' && islands > 1))) throw new Error('This circuit is too tangled to draw cleanly, so no drawing was made.'); ab.set(n, m); ba.set(m, n); });
+}
+const chip = (p) => LIBRARY[p.type].group === 'Chips';
+// A 555 left to run needs a run long enough to see it flash
+function rhythm(list) {
+  const t = list.find((p) => p.type === 'chip-555'); if (!t) return 0; const [, trig, , , , thr, dis] = t.nets, c = list.find((p) => p.type === 'capacitor' && p.nets.some((n) => n === trig || n === thr)), r = list.filter((p) => p.type === 'resistor' && p.nets.some((n) => n === thr || n === dis)).reduce((s, p) => s + p.params.r * (p.nets.includes(thr) ? 2 : 1), 0);
+  return c && r ? Number((4 * 0.7 * r * c.params.c).toPrecision(1)) : 0;
 }

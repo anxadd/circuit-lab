@@ -8,6 +8,7 @@ import { EXAMPLES } from './examples.js';
 import * as M from './model.js';
 import { nets, spot, end, place, column, stripHoles } from './nets.js';
 import { holes } from './board.js';
+import { tidy } from './group.js';
 import { format } from '../parts/units.js';
 
 const report = (name) => EXAMPLES.find((e) => e.name === name).build().report, mA = (x) => (x * 1000).toFixed(2), V = (x) => x.toFixed(2), sum = (a, b, t, f) => `${f(a)} + ${f(b)} = ${f(a + b)}, and ${t}`;
@@ -34,7 +35,7 @@ export const labOf = (doc) => LABS.find((l) => l.id === doc.lab);
 export function startLab(lab) { // everything it needs, laid out on the mat
   const d = { ...newBench(), name: lab.name, lab: lab.id }, R = Object.entries(lab.parts), loose = R.filter(([, [t]]) => PARTS[t].bendy), meters = R.filter(([, [t]]) => !PARTS[t].bendy), full = (t, p) => ({ ...Object.fromEntries((PARTS[t].params || []).map((s) => [s.key, s.default])), ...p });
   d.items.push({ id: 'PS1', type: 'supply', params: full('supply', { v: lab.supply, limit: 1 }), rot: 0, x: -33, z: -7 });
-  meters.forEach(([id, [type, p]], k) => { const x = (k - (meters.length - 1) / 2) * 10.6 + 6, z = -22.5; d.items.push({ id, type, params: full(type, p), rot: 0, x, z, tips: PARTS[type].leads.map((l) => [x + l.x, z + l.z]) }); });
+  meters.forEach(([id, [type, p]], k) => { const x = meters.length > 4 ? -11 + k * 10.2 : (k - (meters.length - 1) / 2) * 10.6 + 6, z = -17.5; d.items.push({ id, type, params: full(type, p), rot: 0, x, z, tips: PARTS[type].leads.map((l) => [x + l.x, z + l.z]) }); });
   loose.forEach(([id, [type, p]], k) => { const s = PARTS[type].span, x = (k - (loose.length - 1) / 2) * 9; d.items.push({ id, type, params: full(type, p), rot: 0, legs: [[x - s / 2, 18], [x + s / 2, 18]] }); });
   return d;
 }
@@ -87,6 +88,8 @@ export function hintHoles(doc, lab, parts, library, now = progress(doc, lab, par
   for (const id of step[0].split(' ')) for (const t of lab.join[id]) { const n = now.known.get(t); if (n == null) continue; const cand = N.on(n).filter((x) => M.isHole(x.at)).map((x) => x.at).concat(doc.wires.flatMap((w) => [w.a, w.b]).filter((p) => M.isHole(p) && N.at(p) === n)); cand.forEach((p) => stripHoles(doc, p).forEach((h) => out.add(h))); }
   return [...out];
 }
+const holeAt = (all, p) => all.find((h) => h.p === p);
+const cross = (a, b, c, d) => { const s = (p, q, r) => Math.sign((q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x)); return s(a, b, c) !== s(a, b, d) && s(c, d, a) !== s(c, d, b); };
 // Does the current step for you, on whatever board you have
 export function showStep(doc, lab, parts, library) {
   let d = structuredClone(doc); const now = progress(d, lab, parts, library), step = lab.steps[now.step]; if (!step) return d;
@@ -95,12 +98,14 @@ export function showStep(doc, lab, parts, library) {
   for (const id of ids) { const q = M.find(d, id); if (q.legs) q.legs = q.legs.map((_, k) => [40 + k * 3, 30]); else q.tips = q.tips.map((_, k) => [40 + k * 3, 34]); } // lift them out first
   const board = () => { const t = M.taken(d, parts), b = M.boards(d)[0], all = holes(b.size).map((h) => ({ p: `${b.id}/${h.name}`, x: h.x, z: h.z, s: h.strip, rail: /^[+-]/.test(h.name) })), busy = new Set(all.filter((h) => t.has(h.p)).map((h) => h.s)); return { t, all, fresh: all.filter((h) => !h.rail && !busy.has(h.s) && /[chbi]$/.test(h.p)) }; };
   // A row about to fill up gets a wire to an empty one, while there's still a hole for it
-  const widen = (n) => { const N = nets(d, parts, library), { t, all, fresh } = board(), free = all.filter((h) => !t.has(h.p) && N.at(h.p) === n); if (free.length !== 1 || free[0].rail) return; const to = fresh.sort((a, b) => Math.hypot(a.x - free[0].x, a.z - free[0].z) - Math.hypot(b.x - free[0].x, b.z - free[0].z))[0], r = to && M.addWire(d, parts, free[0].p, to.p, '#F2B91D'); if (r?.doc) d = r.doc; };
+  const widen = (n) => { const N = nets(d, parts, library), { t, all, fresh } = board(), free = all.filter((h) => !t.has(h.p) && N.at(h.p) === n); if (free.length !== 1 || free[0].rail) return; const to = fresh.sort((a, b) => Math.hypot(a.x - free[0].x, a.z - free[0].z) - Math.hypot(b.x - free[0].x, b.z - free[0].z))[0], r = to && M.addWire(d, parts, free[0].p, to.p, '#F2B91D'); if (r?.doc) d = tidy(r.doc, parts, [r.id]); };
   for (const id of ids) {
     for (const t of lab.join[id]) if (known.has(t)) widen(known.get(t)); refresh(); // a new wire can rename nets
     const N = nets(d, parts, library), taken = M.taken(d, parts), b = M.boards(d)[0], q = M.find(d, id), all = holes(b.size).map((h) => ({ p: `${b.id}/${h.name}`, x: h.x, z: h.z, s: h.strip, rail: /^[+-]/.test(h.name) })), busy = new Set(all.filter((h) => taken.has(h.p)).map((h) => h.s));
     const cand = lab.join[id].map((t) => (known.has(t) ? all.filter((h) => !taken.has(h.p) && N.at(h.p) === known.get(t)) : all.filter((h) => !h.rail && !busy.has(h.s) && /[chbi]$/.test(h.p)))), span = parts[q.type].span || 4; let best = null;
-    for (const a of cand[0]) for (const c of cand[1]) { if (a.s === c.s) continue; const L = Math.hypot(a.x - c.x, a.z - c.z), cost = Math.abs(L - span) + (L < span ? 4 : 0) + (a.z * c.z < 0 ? 1.5 : 0) + Math.abs(a.x + c.x) * 0.02; if (!best || cost < best.cost) best = { cost, l: [a.p, c.p] }; }
+    // Keep clear of what's already there: crossing another part costs most, sitting close costs a little
+    const near = [...M.taken(d, parts).keys()].map((p) => holeAt(all, p)).filter(Boolean), bodies = d.items.filter((o) => o.legs?.every(M.isHole)).map((o) => o.legs.map((p) => holeAt(all, p))), crowd = (a, c, w) => { let t = 0; for (const [p, r] of bodies) if (cross(a, c, p, r)) t += 9 * w; const m = { x: (a.x + c.x) / 2, z: (a.z + c.z) / 2 }; for (const h of near) for (const e of [a, c, m]) { const D = Math.hypot(h.x - e.x, h.z - e.z); if (D < 3) t += (3 - D) * 0.8 * w; } return t; };
+    for (const a of cand[0]) for (const c of cand[1]) { if (a.s === c.s) continue; const L = Math.hypot(a.x - c.x, a.z - c.z), cost = Math.abs(L - span) + (L < span ? 4 : 0) + (a.z * c.z < 0 ? (q.legs ? 6 : 1.5) : 0) + (q.legs ? Math.abs(a.z - c.z) * 1.2 : 0) + Math.abs(a.x + c.x) * 0.02 + crowd(a, c, q.legs ? 1 : 0.35); if (!best || cost < best.cost) best = { cost, l: [a.p, c.p] }; }
     if (!best) return doc; if (q.legs) q.legs = best.l; else q.tips = best.l; const M2 = nets(d, parts, library); lab.join[id].forEach((t, k) => known.set(t, M2.of(id, k)));
   }
   return d;

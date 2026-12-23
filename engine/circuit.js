@@ -50,8 +50,13 @@ export class Circuit {
         if (why) throw new SolveError('bad-value', `${item.id}: ${why}`, [item.id]);
       }
 
-      const pins = item.nodes.map((n) => {
-        if (n == null) return -1;
+      const pins = item.nodes.map((n, k) => {
+        if (n == null) {
+          // Most parts treat a pin with no wire as grounded because no current
+          // can flow there. A chip's spare outputs really do float.
+          if (!def.floats) return -1;
+          this.nodeNames.push(`~${item.id}.${k + 1}`); return this.nodeNames.length - 1;
+        }
         if (!index.has(n)) { index.set(n, this.nodeNames.length); this.nodeNames.push(n); }
         return index.get(n);
       });

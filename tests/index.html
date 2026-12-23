@@ -24,7 +24,11 @@ import './flow.test.js';
 import './bench.test.js';
 import './chips.test.js';
 import './schematic.test.js';
+import './chips-paper.test.js';
 import './labs.test.js';
+import './group.test.js';
+import './scope.test.js';
+import './real.test.js';
 let bad = 0, group = '', ul;
 for (const t of tests) {
   if (t.group !== group) { group = t.group; const h = document.createElement('h2'); h.textContent = group; ul = document.createElement('ul'); out.append(h, ul); }

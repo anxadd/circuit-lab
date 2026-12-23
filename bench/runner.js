@@ -2,6 +2,7 @@
 // scope, and decides when a part has had too much.
 import { LiveSim } from '../engine/live.js';
 import { toNetlist, wireCurrents } from './model.js';
+import { realBench, throughMeters } from './real.js';
 
 export class Runner {
   constructor(parts, library, { onBreak = () => {} } = {}) { Object.assign(this, { parts, library, onBreak, state: {}, results: {}, nodes: {}, sim: null, error: null, time: 0, speed: 1, pace: 1, paused: false, kept: {} }); }
@@ -12,13 +13,13 @@ export class Runner {
     this.doc = doc;
     if (this.sim) { Object.assign(this.kept, this.sim.carry()); this.time = this.sim.time; }
     const ids = new Set(doc.items.map((q) => q.id)); for (const k in this.state) if (!ids.has(k)) delete this.state[k]; for (const k in this.kept) if (!ids.has(k.split('.')[0])) delete this.kept[k];
-    this.net = toNetlist(doc, this.parts, this.library, this.state); this.sim = null; this.error = null; this.results = {}; this.nodes = {};
+    this.net = toNetlist(realBench(doc), this.parts, this.library, this.state); this.sim = null; this.error = null; this.results = {}; this.nodes = {};
     this.samplers = doc.items.filter((q) => this.parts[q.type]?.sample);
     if (this.net.parts.length < 2) return;
     try { this.sim = new LiveSim(this.net, this.library, { carry: this.kept, time: this.time }); this.look(); } catch (e) { this.fail(e); }
   }
   fail(e) { if (e.name !== 'SolveError') throw e; this.error = e; this.sim = null; this.results = {}; this.nodes = {}; }
-  look() { const s = this.sim.now(); this.results = s.parts; this.nodes = s.nodes; }
+  look() { const s = this.sim.now(); this.results = throughMeters(this.doc, s.parts); this.nodes = s.nodes; }
   reset() { this.kept = {}; this.time = 0; this.sim = null; this.state = {}; this.update(this.doc); }
   press(id, down) { const s = this.stateOf(id); if (!!s.pressed === down) return; s.pressed = down; this.update(this.doc); }
   volts(point) { const n = this.net?.nodeOf(point); return n == null ? null : this.nodes[n] ?? null; }

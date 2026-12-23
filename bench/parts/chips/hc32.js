@@ -1,9 +1,9 @@
 // 74HC32: four 2-input OR gates
 import { dip } from './dip.js';
-import { logicChip } from '../../chips.js';
+import chip from '../../../parts/chips/hc32.js';
 
 export default dip({
   type: 'hc32', title: '74HC32', about: 'Four OR gates', vcc: 13, gnd: 6,
-  names: ['1A', '1B', '1Y', '2A', '2B', '2Y', 'GND', '3Y', '3A', '3B', '4Y', '4A', '4B', 'VCC'],
-  engine: logicChip({ type: 'chip-hc32', pins: 14, vcc: 13, gnd: 6, inputs: [0, 1, 3, 4, 8, 9, 11, 12], outputs: [2, 5, 7, 10], logic: (i) => [0, 2, 4, 6].map((k) => i[k] || i[k + 1]) }),
+  names: chip.names,
+  engine: chip,
 });

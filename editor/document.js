@@ -134,7 +134,7 @@ export function rename(doc, id, name) {
   const d = copy(doc);
   d.parts.find((p) => p.id === id).id = name;
   if (d.traces) d.traces = d.traces.map((t) => (t && t.split(':')[0] === id ? name + t.slice(id.length) : t));
-  if (d.report) { if (d.report.source === id) d.report.source = name; for (const c of d.report.cols) if (c.key.split(':')[0] === id) c.key = name + c.key.slice(id.length); }
+  if (d.report) { if (d.report.source === id) d.report.source = name; for (const c of d.report.cols) if (c.key.split(':')[0] === id) c.key = name + c.key.slice(id.length); for (const o of [d.report.own, d.report.bench?.raw, d.report.bench?.theory]) for (const k in o || {}) if (k.split(':')[0] === id) { o[name + k.slice(id.length)] = o[k]; delete o[k]; } }
   if (d.run.source === id) d.run.source = name;
   if (d.run.vary?.part === id) d.run.vary = { ...d.run.vary, part: name };
   return d;
@@ -174,7 +174,16 @@ function readReport(r, ids) {
   if (!r || typeof r !== 'object') return null;
   const text = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   return { no: text(r.no, 20), name: text(r.name, 160), caption: typeof r.caption === 'string' ? text(r.caption, 160) : null, supply: text(r.supply, 1000), source: ids.has(r.source) ? r.source : null,
-    cols: (Array.isArray(r.cols) ? r.cols : []).filter((c) => typeof c?.key === 'string' && ids.has(c.key.split(':')[0])).slice(0, 24).map((c) => ({ key: c.key, head: text(c.head, 30) })) };
+    cols: (Array.isArray(r.cols) ? r.cols : []).filter((c) => typeof c?.key === 'string' && ids.has(c.key.split(':')[0])).slice(0, 24).map((c) => ({ key: c.key, head: text(c.head, 30) })), ...readTaken(r, ids) };
+}
+
+// Readings that came from the bench or were typed in, by column
+function readTaken(r, ids) {
+  const out = {}, by = (o, f) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => ids.has(k.split(':')[0]) && Array.isArray(v)).slice(0, 24).map(([k, v]) => [k, v.slice(0, 60).map(f)])), num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  if (['bench', 'own'].includes(r.from)) out.from = r.from; if (r.compare === true) out.compare = true;
+  if (r.own) out.own = by(r.own, (v) => (typeof v === 'string' ? v.slice(0, 20) : ''));
+  if (r.bench && Array.isArray(r.bench.supply)) out.bench = { supply: r.bench.supply.slice(0, 60).map(num), raw: by(r.bench.raw, num), theory: by(r.bench.theory, num) };
+  return out;
 }
 
 // Checks a file or a saved copy before using it. Throws a readable reason.

@@ -115,7 +115,7 @@ function settle(d, parts, item) {
 }
 // Solid things on the table can't sit inside each other
 const size = (q, parts) => { const f = q.type === 'board' ? footprint(q.size) : parts[q.type].foot; return f && ((q.rot || 0) & 1 ? [f[1], f[0]] : f); };
-function bump(d, parts, item) { const a = size(item, parts); return a && d.items.find((q) => { const b = q.id !== item.id && size(q, parts); return b && Math.abs(q.x - item.x) < (a[0] + b[0]) / 2 - 0.4 && Math.abs(q.z - item.z) < (a[1] + b[1]) / 2 - 0.4; }); }
+export function bump(d, parts, item) { const a = size(item, parts); return a && d.items.find((q) => { const b = q.id !== item.id && size(q, parts); return b && Math.abs(q.x - item.x) < (a[0] + b[0]) / 2 - 0.4 && Math.abs(q.z - item.z) < (a[1] + b[1]) / 2 - 0.4; }); }
 function blocked(d, parts, item) {
   const hit0 = bump(d, parts, item); if (hit0) return `${hit0.id} is in the way there.`;
   if (!parts[item.type].plugs) return null;
@@ -254,6 +254,7 @@ export function readBench(raw, parts) {
   const num = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 5000, seen = new Set(), id = (s) => { if (typeof s !== 'string' || !/^[A-Za-z0-9_]{1,12}$/.test(s) || seen.has(s)) bad('names are missing or repeated.'); seen.add(s); return s; };
   const d = { version: VERSION, kind: 'bench', name: String(raw.name || 'My bench').slice(0, 60), items: [], wires: [], report: raw.report && typeof raw.report === 'object' ? raw.report : null };
   if (typeof raw.lab === 'string' && /^[a-z]{1,12}$/.test(raw.lab)) d.lab = raw.lab;
+  if (Number.isInteger(raw.real) && raw.real > 0 && raw.real < 2 ** 31) d.real = raw.real;
   const point = (p) => (Array.isArray(p) ? (p.length === 2 && num(p[0]) && num(p[1]) ? [p[0], p[1]] : bad('something has no proper position.')) : typeof p === 'string' && p.length < 40 ? p : bad('a connection is damaged.'));
   for (const q of raw.items) {
     const def = Object.hasOwn(parts, q?.type) ? parts[q.type] : bad(`it uses a part this version doesn't have (${String(q?.type).slice(0, 30)}).`);
@@ -265,7 +266,7 @@ export function readBench(raw, parts) {
     if (q.broken) item.broken = true;
     d.items.push(item);
   }
-  for (const w of raw.wires) d.wires.push({ id: id(w.id), a: point(w.a), b: point(w.b), colour: /^#[0-9a-fA-F]{6}$/.test(w.colour) ? w.colour : '#D23B2E' });
+  for (const w of raw.wires) { const v = { id: id(w.id), a: point(w.a), b: point(w.b), colour: /^#[0-9a-fA-F]{6}$/.test(w.colour) ? w.colour : '#D23B2E' }; if (w.flat) v.flat = true; if (Array.isArray(w.bend) && w.bend.length === 2 && w.bend.every(num)) v.bend = [...w.bend]; d.wires.push(v); }
   const real = (p) => { if (isHole(p)) { if (!holeInfo(d, p)) bad('something is plugged into a hole that isn’t there.'); } else if (isPin(p)) { const [i, k] = p.split(':'), q = find(d, i); if (!q || q.type === 'board' || !(Number(k) < (q.tips?.length || (parts[q.type].bendy ? 2 : parts[q.type].pins(q.params).length)))) bad('a wire goes to a part that isn’t there.'); } };
   for (const q of d.items) { q.legs?.forEach(real); q.tips?.forEach(real); }
   for (const w of d.wires) { real(w.a); real(w.b); }

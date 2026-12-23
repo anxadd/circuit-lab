@@ -6,12 +6,16 @@ A circuit simulator that runs in the browser, on a laptop or a phone, with or wi
 
 Guided labs (`bench/labs.js`) check your wiring step by step, take the readings and fill in the report. They check connections, not positions, so any layout works. Find my mistake (`bench/mistakes.js`) looks over any bench for loose legs, shorts, backwards parts and misused meters.
 
+Real-world parts (`bench/real.js`, off by default) makes every resistor, capacitor and supply a little off its label and every meter read a little off. The bench shows a label while it's on, and a lab report made from those readings says they were simulated.
+
+The oscilloscope has cursors, measurements, single capture, FFT, XY and maths.
+
 **The blueprint** (`blueprint.html`) is a drawing editor for schematics, graphs and lab reports. It has two kinds of sheet:
 
-- **Circuits**: passive parts, transformers, sources, meters, diodes, Zeners, LEDs, transistors, MOSFETs, op-amps, a DC motor and sensors. Modes are DC, Time, Phasor, Sweep (frequency) and Vary (any setting, for curves).
+- **Circuits**: passive parts, transformers, sources, meters, diodes, Zeners, LEDs, transistors, MOSFETs, op-amps, a DC motor, sensors, and real chips: 74HC logic, CD4511, 555, 78xx regulators and a relay. Modes are DC, Time, Phasor, Sweep (frequency) and Vary (any setting, for curves).
 - **Logic**: gates, flip-flops, counter, multiplexer, 7-segment decoder and display. It runs live with a timing diagram, and makes truth tables.
 
-Both export CSV and PNG. Circuits also export a lab report as a Word file: experiment number and name, circuit diagram with caption, resistor values, and a table of meter readings for the supply voltages you type.
+Both export CSV and PNG. Circuits also export a lab report as a Word file: experiment number and name, circuit diagram with caption, resistor values, and a table of meter readings for the supply voltages you type. The readings can be worked out, taken from the bench, or typed in from your own lab, with calculated values and percentage error if you want them.
 
 After a DC or Time run, dots move along the wires to show the solved currents, and wire colour shows voltage. There are two looks, blueprint and paper. Exports are always white.
 
@@ -72,7 +76,9 @@ A bench part goes in `bench/parts/`. It has `pins` (or `bendy` legs), `circuit()
 ## Not covered
 
 - Bench chips: a floating input reads low, where a real one would pick up noise. All chips share one switching delay, and flip-flops start at 0.
-- A bench with logic chips, a 555, a relay or a regulator can't be turned into a schematic, because the blueprint editor has no symbols for them.
+- Phasor and Sweep refuse circuits with chips that switch. DC refuses ones that never settle, such as a 555 timer; Time shows those.
+- Real-world parts covers value tolerance and meter error only. Diodes, transistors, chips, contact resistance and temperature drift stay ideal, and the tolerances are typical ones, not measured.
+- The Word report has been opened in LibreOffice and checked against the file format, not in Word itself.
 - The relay's coil has no inductance, so it makes no spike when switched off.
 - Burn-out limits are typical datasheet ratings and the time taken is a guess. Damaged parts always fail open.
 - 3D speed has not been measured on a real phone or graphics card.
@@ -80,6 +86,6 @@ A bench part goes in `bench/parts/`. It has `pins` (or `bendy` legs), `circuit()
 - Op-amps have no slew rate, offset or output resistance. Transformer cores never saturate.
 - Logic gates all share one delay, and glitches are not drawn.
 - Light sensors, stepper and servo motors, and microcontrollers are not included.
-- Testing so far is in Chromium, including simulated phone sizes and touch. Real phones, Safari and Firefox are untested.
+- Testing so far is in Chromium, including simulated phone sizes and touch. The bench has also been opened in Zen, a Firefox-based browser. Real phones and Safari are untested.
 
 The font is Barlow Semi Condensed, under the SIL Open Font License (`assets/barlow-LICENSE.txt`).

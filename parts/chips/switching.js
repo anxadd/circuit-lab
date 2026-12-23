@@ -7,7 +7,7 @@
 export function switching({ type, count, home, sense, react, elements, delay }) {
   const list = (s, p) => elements(s.part.logic || { bits: null, out: [] }, p);
   return {
-    type, nonlinear: false, params: [], pins: Array.from({ length: count }, (_, k) => ({ name: String(k + 1) })), delay, sense, react,
+    type, nonlinear: false, floats: true, params: [], pins: Array.from({ length: count }, (_, k) => ({ name: String(k + 1) })), delay, sense, react,
     links: () => Array.from({ length: count }, (_, k) => k).filter((k) => k !== home).map((k) => ({ a: k, b: home, kind: 'conducts' })),
     stamp(s, p) { for (const [a, b, g, e] of list(s, p)) { s.conductance(a, b, g); if (e) s.current(a, b, -g * e); } for (let k = 0; k < count; k++) if (k !== home) s.conductance(k, home, 1e-9); },
     currents(s, p) { const out = new Array(count).fill(0), put = (a, b, i) => { out[a] += i; out[b] -= i; }; for (const [a, b, g, e] of list(s, p)) put(a, b, g * (s.v(a, b) - (e || 0))); for (let k = 0; k < count; k++) if (k !== home) put(k, home, 1e-9 * s.v(k, home)); return out; },
@@ -64,7 +64,7 @@ export function opamp({ type, high, low, slew, gbw, gain = 2e5, quiet }) {
 
 // 78xx regulator: in, ground, out. Needs about 2 V of headroom.
 export const regulator = {
-  type: 'bench-regulator', nonlinear: true, branches: 1, params: [{ key: 'v', label: 'Output', default: 5 }], pins: [{ name: 'in' }, { name: 'ground' }, { name: 'out' }],
+  type: 'bench-regulator', nonlinear: true, floats: true, branches: 1, params: [{ key: 'v', label: 'Output', default: 5 }], pins: [{ name: 'in' }, { name: 'ground' }, { name: 'out' }],
   links: () => [{ a: 0, b: 1, kind: 'conducts' }, { a: 2, b: 1, kind: 'conducts' }],
   mode(s, p) { const vin = s.v(0, 1), out = -s.i(); return out > 1.5 * (1 + 1e-9) || (s.memory.m === 2 && s.v(2, 1) < p.v - 0.05 && vin > p.v + 2) ? 2 : vin - 2 < p.v ? (vin < 2 ? 3 : 1) : 0; },
   stamp(s, p) { const m = this.mode(s, p); if (m !== s.memory.m) s.markLimited(); s.memory.m = m; s.branch(0, 2, 0); if (m === 2) s.equation(0, [], [[0, 1]], -1.5); else if (m === 3) s.equation(0, [], [[0, 1]], 0); else if (m === 1) s.equation(0, [[2, 0, 1]], [[0, -0.1]], -2); else s.equation(0, [[2, 1, 1]], [[0, -0.01]], p.v); s.conductance(0, 1, 5e-4); s.conductance(2, 1, 1e-6); },

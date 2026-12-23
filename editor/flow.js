@@ -105,6 +105,6 @@ export class Flow {
 const mix = (a, b, t) => `rgb(${a.map((x, k) => Math.round(x + (b[k] - x) * t)).join(',')})`;
 export function voltageColour(v, top, blueprint) {
   const t = top > 0 ? Math.min(1, Math.abs(v) / top) ** 0.7 : 0;
-  const [zero, plus, minus] = blueprint ? [[111, 151, 212], [255, 122, 92], [64, 224, 190]] : [[74, 92, 134], [190, 52, 28], [14, 128, 104]];
+  const [zero, plus, minus] = blueprint ? [[143, 167, 157], [255, 122, 92], [92, 186, 255]] : [[74, 92, 134], [190, 52, 28], [14, 128, 104]];
   return mix(zero, v < 0 ? minus : plus, t);
 }

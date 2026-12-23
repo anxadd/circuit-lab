@@ -27,7 +27,10 @@ function labels(part, def, reading, value = def.label(part.params)) {
   if (def.isGround) return '';
   const name = `<tspan class="id">${esc(part.id)}</tspan>${value ? `<tspan class="val" dx="5">${esc(value)}</tspan>` : ''}`;
   const reads = reading || [];
-  if (def.labelTop || c - a >= d - b) {
+  if (def.labelBy) { // beside the leg on top, for chips
+    lines.push(`<text class="halo" x="${(a + c) / 2 + 9}" y="${b + 13}">${name}</text>`);
+    reads.forEach((r, k) => lines.push(`<text class="halo read" x="${(a + c) / 2 + 9}" y="${d - 3 + k * 17}">${esc(r)}</text>`));
+  } else if (def.labelTop || c - a >= d - b) {
     lines.push(`<text class="halo" text-anchor="middle" x="${(a + c) / 2}" y="${b - 5}">${name}</text>`);
     reads.forEach((r, k) => lines.push(`<text class="halo read" text-anchor="middle" x="${(a + c) / 2}" y="${d + 17 + k * 17}">${esc(r)}</text>`));
   } else {

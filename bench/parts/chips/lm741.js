@@ -1,7 +1,7 @@
 // LM741 op-amp. Output reaches about 2 V from each rail.
 import { dip } from './dip.js';
 import { opampExtras } from './op.js';
-import { opamp } from '../../chips.js';
+import { opamp } from '../../../parts/chips/switching.js';
 
 export default dip({
   type: 'lm741', title: 'LM741', about: 'Op-amp; wants + and − supplies', vcc: 6, gnd: 3, max: 36,

@@ -4,8 +4,11 @@ import { T, box, cyl, tube, mesh, plastic, metal, tin, mat, paint, decal, glow, 
 import { OrbitControls, EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from '../vendor/three.js';
 import { holes, footprint, SIZES, TOP, RAILS, rowZ } from './board.js';
 import * as M from './model.js';
+import { flatPath, canLie } from './group.js';
 
 const UP = new T.Vector3(0, 1, 0), V = (a) => new T.Vector3(...a);
+// Size of a thing itself, without its soft shadow or glow
+export function bounds(g) { const b = new T.Box3(), e = new T.Box3(); g.updateWorldMatrix(true, true); g.traverse((o) => { if (!o.geometry || o.isSprite || o.userData.shade) return; if (o.isInstancedMesh) { if (!o.boundingBox) o.computeBoundingBox(); e.copy(o.boundingBox); } else { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); e.copy(o.geometry.boundingBox); } b.union(e.applyMatrix4(o.matrixWorld)); }); return b; }
 const POST_WAY = { supply: [0, 0, 1], motor: [-1, 0, 0] };
 export const voltColour = (v, top) => { if (v == null) return new T.Color('#3A465E'); const k = Math.max(-1, Math.min(1, v / (top || 1))); return new T.Color('#4F6FA8').lerp(new T.Color(k >= 0 ? '#FF5A36' : '#36B8FF'), Math.abs(k) ** 0.7); };
 
@@ -19,25 +22,25 @@ export class Stage {
     const cam = (this.cam = new T.PerspectiveCamera(32, 1, 1, 900)); cam.position.set(6, 62, 82);
     const c = (this.orbit = new OrbitControls(cam, canvas)); c.target.set(0, 2, -2); c.enableDamping = true; c.dampingFactor = 0.12; c.maxPolarAngle = 1.5; c.minDistance = 9; c.maxDistance = 430; c.zoomToCursor = true; c.addEventListener('change', () => { c.target.y = Math.max(0, c.target.y); this.dirty = true; });
     // One warm lamp overhead makes the pool of light; a cool rim comes from behind
-    const lamp = (this.sun = new T.SpotLight('#FFF1DE', 3.7, 0, 0.62, 0.85, 0)); lamp.position.set(-30, 118, 46); lamp.target.position.set(-2, 0, -4); lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); Object.assign(lamp.shadow.camera, { near: 40, far: 240 }); lamp.shadow.bias = -0.0004; lamp.shadow.normalBias = 0.08; lamp.shadow.radius = 5;
-    const rim = new T.DirectionalLight('#8FB0FF', 0.4); rim.position.set(50, 38, -80); s.add(lamp, lamp.target, rim); this.room = [[lamp, 3.7, 0.2], [rim, 0.4, 0.3]]; this.lit = 1;
+    const lamp = (this.sun = new T.SpotLight('#FFF7EC', 3.5, 0, 0.62, 0.85, 0)); lamp.position.set(-30, 118, 46); lamp.target.position.set(-2, 0, -4); lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); Object.assign(lamp.shadow.camera, { near: 40, far: 240 }); lamp.shadow.bias = -0.0004; lamp.shadow.normalBias = 0.08; lamp.shadow.radius = 5;
+    const rim = new T.DirectionalLight('#C9D6EE', 0.3); rim.position.set(50, 38, -80); s.add(lamp, lamp.target, rim); this.room = [[lamp, 3.5, 0.2], [rim, 0.3, 0.26]]; this.lit = 1;
     this.table(); this.wires = new T.Group(); this.items = new T.Group(); this.over = new T.Group(); s.add(this.items, this.wires, this.over);
     const g = new T.RingGeometry(0.36, 0.56, 24); g.rotateX(-Math.PI / 2); this.ring = new T.InstancedMesh(g, new T.MeshBasicMaterial({ color: '#FFB02E', toneMapped: false, transparent: true, depthTest: false }), 64); this.ring.count = 0; this.ring.renderOrder = 9; this.ring.frustumCulled = false; this.over.add(this.ring);
     this.dots = new T.InstancedMesh(new T.SphereGeometry(0.3, 10, 8), new T.MeshBasicMaterial({ color: '#FFE27A', toneMapped: false }), 1200); this.dots.count = 0; this.dots.frustumCulled = false; this.over.add(this.dots);
-    this.handles = [0, 1].map(() => { const h = new T.Mesh(new T.SphereGeometry(0.62, 20, 14), new T.MeshBasicMaterial({ color: '#FFB02E', transparent: true, opacity: 0.85, depthTest: false, toneMapped: false })); h.visible = false; h.renderOrder = 10; this.over.add(h); return h; });
+    this.handles = [0, 1, 2].map((_, k) => { const h = new T.Mesh(new T.SphereGeometry(k === 2 ? 0.46 : 0.62, 20, 14), new T.MeshBasicMaterial({ color: k === 2 ? '#FFFFFF' : '#FFB02E', transparent: true, opacity: 0.85, depthTest: false, toneMapped: false })); h.visible = false; h.renderOrder = 10; this.over.add(h); return h; });
     this.composer = new EffectComposer(r, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 })); this.composer.addPass(new RenderPass(s, cam)); this.bloom = new UnrealBloomPass(new T.Vector2(4, 4), 0.5, 0.55, 1.15); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
     this.fine = true; this.ratio = Math.min(Math.max(1, devicePixelRatio || 1), 2); this.ray = new T.Raycaster();
   }
 
   studio() { // what shiny things reflect: a soft lamp, a cool window, a dark room
     const e = new T.Scene(), put = (c, k, w, h, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); e.add(m); };
-    e.background = new T.Color('#1B1917'); put('#FFE2BD', 9, 9, 6, -3, 9, 4); put('#9DB9FF', 4, 3, 8, 10, 3, -6); put('#FFF4E4', 2.2, 8, 3, 0, 4, 11); put('#3A2C20', 1, 40, 40, 0, -8, 0);
+    e.background = new T.Color('#1B1917'); put('#FFF4E6', 8.4, 9, 6, -3, 9, 4); put('#C6D2E8', 2.6, 3, 8, 10, 3, -6); put('#FFF4E4', 2.2, 8, 3, 0, 4, 11); put('#2A2723', 1, 40, 40, 0, -8, 0);
     const pm = new T.PMREMGenerator(this.r), t = pm.fromScene(e, 0.03).texture; pm.dispose(); return t;
   }
   table() { // walnut desk, cutting mat, and the parts drawers behind it
     const rnd = ((n) => () => ((n = (n * 16807) % 2147483647) / 2147483647))(77);
     const wood = paint(1024, 1024, (g, w, h) => { for (let p = 0; p < 4; p++) { const y0 = p * 256, l = 17 + rnd() * 5; g.fillStyle = `hsl(${22 + rnd() * 5},27%,${l}%)`; g.fillRect(0, y0, w, 256); g.save(); g.beginPath(); g.rect(0, y0, w, 256); g.clip(); const cx = rnd() * w, cy = y0 + 60 + rnd() * 140; for (let k = 0; k < 150; k++) { const y = y0 - 40 + k * 2.3 + rnd() * 2, bend = 26 * Math.exp(-(((y - cy) / 60) ** 2)); g.strokeStyle = rnd() < 0.5 ? `rgba(12,6,3,${0.06 + rnd() * 0.16})` : `rgba(188,146,110,${0.02 + rnd() * 0.07})`; g.lineWidth = 0.6 + rnd() * 1.8; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(cx - 200, y, cx - 90, y + (y < cy ? -bend : bend), cx, y + (y < cy ? -bend : bend)); g.bezierCurveTo(cx + 90, y + (y < cy ? -bend : bend), cx + 200, y, w, y); g.stroke(); } g.restore(); g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, y0, w, 1.6); } }); wood.wrapS = wood.wrapT = T.RepeatWrapping; wood.repeat.set(4, 6);
-    const desk = new T.Mesh(new T.PlaneGeometry(520, 300), new T.MeshStandardMaterial({ map: wood, roughness: 0.42 })); desk.rotation.x = -Math.PI / 2; desk.position.set(0, -0.5, 48); desk.receiveShadow = true;
+    const desk = new T.Mesh(new T.PlaneGeometry(520, 300), new T.MeshStandardMaterial({ map: wood, roughness: 0.62, envMapIntensity: 0.55 })); desk.rotation.x = -Math.PI / 2; desk.position.set(0, -0.5, 48); desk.receiveShadow = true;
     const W = 132, D = 84, map = paint(2048, 1303, (g, w, h) => { g.fillStyle = '#1C443B'; g.fillRect(0, 0, w, h); const u = w / W; for (let k = 0; k < 9000; k++) { g.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.025)'; g.fillRect(rnd() * w, rnd() * h, 2, 2); }
       for (let x = 6; x <= W - 6; x += 5) { g.fillStyle = `rgba(214,232,214,${(x - 6) % 10 ? 0.07 : 0.17})`; g.fillRect(x * u, 6 * u, 1.6, h - 12 * u); } for (let y = 6; y <= D - 6; y += 6) { g.fillStyle = `rgba(214,232,214,${(y - 6) % 12 ? 0.07 : 0.17})`; g.fillRect(6 * u, y * u, w - 12 * u, 1.6); }
       g.strokeStyle = 'rgba(222,236,220,.5)'; g.lineWidth = 2.4; g.strokeRect(6 * u, 6 * u, w - 12 * u, h - 12 * u); g.fillStyle = 'rgba(222,236,220,.62)'; for (let k = 0; k <= (W - 12) * 2; k++) { const x = (6 + k / 2) * u, t = k % 20 ? (k % 10 ? 0.7 : 1.2) : 1.8; g.fillRect(x, (6 - t) * u, 1.4, t * u); g.fillRect(x, h - 6 * u, 1.4, t * u); }
@@ -50,13 +53,13 @@ export class Stage {
     const inst = (geo, m, f) => { const q = new T.InstancedMesh(geo, m, n); for (let k = 0; k < n; k++) f(q, k, ((k % cols) - (cols - 1) / 2) * (cell[0] + 0.8), 5 + Math.floor(k / cols) * (cell[1] + 0.8)); q.raycast = () => {}; cab.add(q); };
     const frame = new T.Mesh(new T.BoxGeometry(cols * 12.2 + 3, rows * 8.2 + 2.6, 17), new T.MeshStandardMaterial({ color: '#23211F', roughness: 0.8 })); frame.position.set(0, rows * 4.1 + 0.9, -1.2); cab.add(frame);
     inst(new T.BoxGeometry(cell[0], cell[1], 0.6), new T.MeshStandardMaterial({ color: '#8E8A82', roughness: 0.22 }), (q, k, x, y) => { q.setMatrixAt(k, M4.makeTranslation(x, y, 7.6)); q.setColorAt(k, new T.Color('#8E8A82').lerp(new T.Color(hue[Math.floor(rnd() * 7)]), 0.16 + rnd() * 0.26).multiplyScalar(0.42 + rnd() * 0.22)); });
-    inst(new T.BoxGeometry(4.6, 1.7, 0.2), new T.MeshStandardMaterial({ color: '#E8E2D4', roughness: 0.8 }), (q, k, x, y) => q.setMatrixAt(k, M4.makeTranslation(x, y + 1.4, 8))); inst(new T.BoxGeometry(3, 0.7, 1.2), new T.MeshStandardMaterial({ color: '#2A2826', roughness: 0.6 }), (q, k, x, y) => q.setMatrixAt(k, M4.makeTranslation(x, y - 1.6, 8.2)));
+    inst(new T.BoxGeometry(4.6, 1.7, 0.2), new T.MeshStandardMaterial({ color: '#8F897C', roughness: 0.9 }), (q, k, x, y) => q.setMatrixAt(k, M4.makeTranslation(x, y + 1.4, 8))); inst(new T.BoxGeometry(3, 0.7, 1.2), new T.MeshStandardMaterial({ color: '#2A2826', roughness: 0.6 }), (q, k, x, y) => q.setMatrixAt(k, M4.makeTranslation(x, y - 1.6, 8.2)));
     this.scene.add(cab); const spill = new T.PointLight('#FFC691', 1500, 130, 1.7); spill.position.set(44, 62, -58); this.scene.add(spill); this.room.push([spill, 1500, 40]);
     const blob = paint(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 10, 64, 64, 64); r.addColorStop(0, 'rgba(0,0,0,.62)'); r.addColorStop(0.55, 'rgba(0,0,0,.34)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }); this.blob = new T.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
   }
 
   board(q) {
-    const g = new T.Group(), [w, d] = footprint(q.size), cols = SIZES[q.size].cols, H = holes(q.size), skin = new T.MeshStandardMaterial({ color: '#D6D3CA', roughness: 0.55, transparent: true });
+    const g = new T.Group(), [w, d] = footprint(q.size), cols = SIZES[q.size].cols, H = holes(q.size), skin = new T.MeshStandardMaterial({ color: '#DADAD6', roughness: 0.55, transparent: true });
     const body = mesh(new T.RoundedBoxGeometry(w, TOP, d, 2, 0.22), skin, 0, TOP / 2, 0); g.add(body);
     const print = decal(w, d, 2048, (c, W, D) => {
       const u = W / w, X = (x) => (x + w / 2) * u, Y = (z) => (z + d / 2) * u; c.fillStyle = 'rgba(30,34,44,.16)'; c.fillRect(0, Y(-0.55), W, 1.1 * u); c.fillStyle = 'rgba(30,34,44,.12)'; for (const z of [-6.9, 6.9]) c.fillRect(0, Y(z) - 1, W, 3);
@@ -72,7 +75,7 @@ export class Stage {
   }
 
   // ---- keeping up with the bench ----
-  set(doc, picked = this.picked) {
+  set(doc, picked = this.picked, group = this.group) {
     this.doc = doc; this.picked = picked; const seen = new Set();
     for (const q of doc.items) {
       const def = this.parts[q.type], feet = def.bendy ? q.legs.map((p) => M.where(doc, p, this.parts)) : null, onto = def.plugs && M.boardAt(doc, q.x, q.z);
@@ -81,9 +84,9 @@ export class Stage {
       if (!def.bendy) { v.g.position.set(q.x, onto && def.plugs ? TOP : 0, q.z); v.g.rotation.y = (-(q.rot || 0) * Math.PI) / 2; }
       if (def.leads) this.leads(doc, q, def, v);
     }
-    for (const w of doc.wires) { const a = M.where(doc, w.a, this.parts), b = M.where(doc, w.b, this.parts), key = JSON.stringify([a, b, w.colour]); seen.add(w.id); const v = this.views.get(w.id); if (v?.key === key) continue; if (v) this.drop(w.id); const n = this.wire(a, b, this.way(doc, w.a), this.way(doc, w.b), w.colour, M.isHole(w.a), M.isHole(w.b)); n.g.traverse((o) => { o.userData.id = w.id; }); this.wires.add(n.g); this.views.set(w.id, { key, ...n, wire: true }); }
+    for (const w of doc.wires) { const flat = w.flat && canLie(doc, w), a = M.where(doc, w.a, this.parts), b = M.where(doc, w.b, this.parts), key = JSON.stringify([a, b, w.colour, flat, w.bend]); seen.add(w.id); const v = this.views.get(w.id); if (v?.key === key) continue; if (v) this.drop(w.id); const n = this.wire(a, b, this.way(doc, w.a), this.way(doc, w.b), w.colour, M.isHole(w.a), M.isHole(w.b), flat, w.bend); n.g.traverse((o) => { o.userData.id = w.id; }); this.wires.add(n.g); this.views.set(w.id, { key, ...n, wire: true }); }
     for (const id of [...this.views.keys()]) if (!seen.has(id)) this.drop(id);
-    this.pick2(picked); this.r.shadowMap.needsUpdate = true; this.dirty = true;
+    this.pick2(picked, (group || []).filter((id) => this.views.has(id))); this.r.shadowMap.needsUpdate = true; this.dirty = true;
   }
   // Settings that change how a part looks, not just what its screen says
   shape(def, p) { return def.bendy || def.type === 'transistor' || def.type === 'battery' ? p : 0; }
@@ -93,8 +96,14 @@ export class Stage {
     const A = V(a), B = V(b), L = A.distanceTo(B), k = Math.min(16, Math.max(1.8, L * slack)), c = new T.CubicBezierCurve3(A, A.clone().addScaledVector(da, da.y > 0.9 ? k : k * 1.1), B.clone().addScaledVector(db, k), B), pts = c.getPoints(Math.min(40, 14 + Math.round(L / 3)));
     const hang = Math.max(0, L - 14) * 0.16; pts.forEach((p, i) => { const t = i / (pts.length - 1); p.y = Math.max(0.24, p.y - Math.sin(Math.PI * t) * hang); }); return new T.CatmullRomCurve3(pts, false, 'centripetal');
   }
-  wire(a, b, da, db, colour, ha, hb) {
-    const g = new T.Group(), up = (p, h) => (h ? [p[0], p[1] + 0.35, p[2]] : p), curve = this.curve(up(a, ha), up(b, hb), da, db);
+  flat(a, b, bend) { // a jumper cut to length, lying on the board with neat corners
+    const y = TOP + 0.3, p = flatPath(a, b, bend).map(([x, z]) => new T.Vector3(x, y, z)), path = new T.CurvePath(), R = 0.45; let at = p[0]; const ends = [new T.Vector3(a[0], TOP, a[2]), new T.Vector3(b[0], TOP, b[2])]; path.add(new T.LineCurve3(ends[0], at));
+    for (let k = 1; k < p.length; k++) { if (k === p.length - 1) { if (at.distanceTo(p[k]) > 0.01) path.add(new T.LineCurve3(at, p[k])); break; } const i = p[k].clone().sub(p[k - 1]), o = p[k + 1].clone().sub(p[k]), c = Math.min(R, i.length() / 2, o.length() / 2), s = p[k].clone().addScaledVector(i.normalize(), -c), e = p[k].clone().addScaledVector(o.normalize(), c); if (at.distanceTo(s) > 0.01) path.add(new T.LineCurve3(at, s)); if (c > 0.01) path.add(new T.QuadraticBezierCurve3(s, p[k], e)); at = e; }
+    path.add(new T.LineCurve3(p.at(-1), ends[1])); return path;
+  }
+  wire(a, b, da, db, colour, ha, hb, flat, bend) {
+    if (flat) { const g = new T.Group(), curve = this.flat(a, b, bend), length = curve.getLength(); g.add(mesh(new T.TubeGeometry(curve, Math.min(160, 24 + Math.round(length * 5)), 0.2, 8), new T.MeshStandardMaterial({ color: colour, roughness: 0.4 }))); return { g, curve, length }; }
+    const g = new T.Group(), up = (p, h) => (h ? [p[0], p[1] + 0.35, p[2]] : p); let curve = this.curve(up(a, ha), up(b, hb), da, db); if (bend && (bend[0] || bend[1])) { const pts = curve.points; pts.forEach((p, i) => { const s = Math.sin((Math.PI * i) / (pts.length - 1)); p.x += bend[0] * s; p.z += bend[1] * s; }); curve = new T.CatmullRomCurve3(pts, false, 'centripetal'); }
     const skin = new T.MeshStandardMaterial({ color: colour, roughness: 0.34 }), m = mesh(new T.TubeGeometry(curve, Math.min(90, 24 + Math.round(curve.getLength())), 0.24, 9), skin); g.add(m);
     for (const [p, h] of [[a, ha], [b, hb]]) if (h) g.add(cyl(0.1, 0.1, 1.6, tin(), p[0], p[1] - 0.45, p[2], 10), cyl(0.31, 0.27, 0.9, mat(`boot${colour}`, () => new T.MeshStandardMaterial({ color: new T.Color(colour).multiplyScalar(0.55), roughness: 0.6 })), p[0], p[1] + 0.6, p[2], 14)); else g.add(mesh(new T.TorusGeometry(0.75, 0.16, 8, 20), metal('#D9B457', 0.3), ...p));
     return { g, curve, length: curve.getLength() };
@@ -112,12 +121,17 @@ export class Stage {
     });
   }
 
-  pick2(id) { // mark the chosen thing and show handles on its ends
-    this.picked = id; const w = this.doc?.wires.find((q) => q.id === id), q = this.doc && M.find(this.doc, id), ends = w ? [w.a, w.b] : q?.legs || [];
+  pick2(id, group = []) { // mark what's chosen and show handles on its ends
+    this.picked = id; this.group = group; const w = this.doc?.wires.find((q) => q.id === id), q = this.doc && M.find(this.doc, id), ends = w ? [w.a, w.b] : q?.legs || [];
     this.handles.forEach((h, k) => { h.visible = !!ends[k]; if (ends[k]) { h.position.copy(V(M.where(this.doc, ends[k], this.parts))); h.position.y += 0.5; h.userData = { id, end: k, handle: true }; } });
-    if (this.halo) { this.halo.removeFromParent(); this.halo.geometry.dispose(); this.halo = null; }
-    if (q && !q.legs) { const v = this.views.get(id), b = new T.Box3().setFromObject(v.g), c = b.getCenter(new T.Vector3()), s = b.getSize(new T.Vector3()), W = s.x / 2 + 1.1, D = s.z / 2 + 1.1, r = 1.4, p = new T.Shape(); p.moveTo(-W + r, -D); p.lineTo(W - r, -D); p.quadraticCurveTo(W, -D, W, -D + r); p.lineTo(W, D - r); p.quadraticCurveTo(W, D, W - r, D); p.lineTo(-W + r, D); p.quadraticCurveTo(-W, D, -W, D - r); p.lineTo(-W, -D + r); p.quadraticCurveTo(-W, -D, -W + r, -D); const pts = p.getPoints(10).map((u) => new T.Vector3(u.x, 0, u.y)); this.halo = mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, true, 'centripetal'), 160, 0.16, 6), new T.MeshBasicMaterial({ color: '#FFB02E', toneMapped: false }), c.x, 0.2, c.z); this.halo.castShadow = false; this.halo.raycast = () => {}; this.over.add(this.halo); }
-    this.dirty = true;
+    if (w) { const v = this.views.get(id), h = this.handles[2]; if (v && v.length > 3) { h.visible = true; v.curve.getPointAt(0.5, h.position); h.userData = { id, end: 2, handle: true, bend: true }; } }
+    for (const o of this.marks || []) { o.removeFromParent(); o.geometry.dispose(); } this.marks = (group.length ? group : [id]).map((k) => this.outline(k)).filter(Boolean); for (const o of this.marks) this.over.add(o); this.dirty = true;
+  }
+  outline(id) {
+    const v = this.views.get(id); if (!v) return null; const paintIt = new T.MeshBasicMaterial({ color: '#FFB02E', toneMapped: false }), make = (geo) => { const m = new T.Mesh(geo, paintIt); m.raycast = () => {}; return m; };
+    if (v.wire) return make(new T.TubeGeometry(v.curve, 60, 0.34, 7)).translateY(-0.05); const q = M.find(this.doc, id), b = bounds(v.g), c = b.getCenter(new T.Vector3()), s = b.getSize(new T.Vector3()), small = !!q.legs || this.parts[q.type].plugs; if (q.legs && !this.group.length) return null;
+    const o = small ? 0.45 : 1.1, W = s.x / 2 + o, D = s.z / 2 + o, r = small ? 0.5 : 1.4, p = new T.Shape(); p.moveTo(-W + r, -D); p.lineTo(W - r, -D); p.quadraticCurveTo(W, -D, W, -D + r); p.lineTo(W, D - r); p.quadraticCurveTo(W, D, W - r, D); p.lineTo(-W + r, D); p.quadraticCurveTo(-W, D, -W, D - r); p.lineTo(-W, -D + r); p.quadraticCurveTo(-W, -D, -W + r, -D);
+    const m = make(new T.TubeGeometry(new T.CatmullRomCurve3(p.getPoints(10).map((u) => new T.Vector3(u.x, 0, u.y)), true, 'centripetal'), 160, small ? 0.09 : 0.16, 6)); m.position.set(c.x, M.boardAt(this.doc, c.x, c.z) && q.type !== 'board' ? TOP + 0.1 : 0.2, c.z); return m;
   }
   ghost(doc, id, bad) { // preview of something about to be placed
     this.clearGhost(); if (!doc) return; const q = M.find(doc, id), def = this.parts[q.type], g = new T.Group(), onto = def.plugs && M.boardAt(doc, q.x, q.z), inner = q.type === 'board' ? this.board(q) : def.build(q, def.bendy ? q.legs.map((p) => M.where(doc, p, this.parts)) : null, onto ? TOP : 0);
@@ -129,8 +143,8 @@ export class Stage {
 
   // Name tags that float over parts
   tags(ids) { const box = (this.tagBox ||= document.body.appendChild(Object.assign(document.createElement('div'), { id: 'tags' }))); if (String(ids) === this.tagKey) return; this.tagKey = String(ids); box.replaceChildren(...ids.map((id) => Object.assign(document.createElement('span'), { textContent: id }))); this.tagIds = ids; this.dirty = true; }
-  moveTags() { (this.tagIds || []).forEach((id, k) => { const v = this.views.get(id), n = this.tagBox.children[k]; if (!v) { n.hidden = true; return; } const b = new T.Box3().setFromObject(v.g), c = b.getCenter(new T.Vector3()); c.y = b.max.y + 0.6; const [x, y, z] = this.toScreen(c); n.hidden = z > 1; n.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`; }); }
-  focus(id) { const v = this.views.get(id); if (!v) return; const b = new T.Box3().setFromObject(v.g), c = b.getCenter(new T.Vector3()), way = this.cam.position.clone().sub(this.orbit.target).normalize(), D = Math.max(34, b.getSize(new T.Vector3()).length() * 2.4); this.fly = { from: this.cam.position.clone(), to: c.clone().addScaledVector(way, D), a: this.orbit.target.clone(), b: c, t: 0 }; this.dirty = true; }
+  moveTags() { (this.tagIds || []).forEach((id, k) => { const v = this.views.get(id), n = this.tagBox.children[k]; if (!v) { n.hidden = true; return; } const b = bounds(v.g), c = b.getCenter(new T.Vector3()); c.y = b.max.y + 0.6; const [x, y, z] = this.toScreen(c); n.hidden = z > 1; n.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`; }); }
+  focus(id) { const v = this.views.get(id); if (!v) return; const b = bounds(v.g), c = b.getCenter(new T.Vector3()), way = this.cam.position.clone().sub(this.orbit.target).normalize(), D = Math.max(34, b.getSize(new T.Vector3()).length() * 2.4); this.fly = { from: this.cam.position.clone(), to: c.clone().addScaledVector(way, D), a: this.orbit.target.clone(), b: c, t: 0 }; this.dirty = true; }
 
   // ---- pointer ----
   aim(px, py) { const b = this.canvas.getBoundingClientRect(); this.ray.setFromCamera(new T.Vector2(((px - b.left) / b.width) * 2 - 1, 1 - ((py - b.top) / b.height) * 2), this.cam); }
@@ -140,13 +154,14 @@ export class Stage {
   under(px, py, touch) { // what is there: {id, end, control, handle}
     const tries = [[0, 0]]; if (touch) for (const r of [7, 14]) for (let k = 0; k < 8; k++) tries.push([Math.cos((k * Math.PI) / 4) * r, Math.sin((k * Math.PI) / 4) * r]); else tries.push([3, 0], [-3, 0], [0, 3], [0, -3]);
     for (const h of this.handles) if (h.visible) { const p = this.toScreen(h.position); if (Math.hypot(p[0] - px, p[1] - py) < (touch ? 26 : 13)) return { ...h.userData }; }
-    let first = null;
+    let first = null; const votes = new Map(); // a finger covers several things, so the one it covers most of wins
     for (const [dx, dy] of tries) {
       this.aim(px + dx, py + dy); const hit = this.ray.intersectObjects([this.items, this.wires], true)[0]; if (!hit) continue;
       let o = hit.object, control = null; for (let n = o; n; n = n.parent) if (n.userData.control) { control = n.userData.control; break; }
-      const out = { id: o.userData.id, end: o.userData.end, control, board: M.find(this.doc, o.userData.id)?.type === 'board', at: hit.point }; if (!out.board) return out; first ||= out;
+      const out = { id: o.userData.id, end: o.userData.end, control, board: M.find(this.doc, o.userData.id)?.type === 'board', at: hit.point }; if (out.board) { first ||= out; continue; } if (!touch) return out;
+      const v = votes.get(out.id) || { out, n: 0 }, far = Math.hypot(dx, dy); v.n += far < 1 ? 4 : far < 8 ? 2 : 1; votes.set(out.id, v);
     }
-    return first;
+    return [...votes.values()].sort((a, b) => b.n - a.n)[0]?.out || first;
   }
   toScreen(v) { const b = this.canvas.getBoundingClientRect(), p = v.clone().project(this.cam); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height, p.z]; }
   // Nearest place a wire can go: a free-standing terminal, or a hole
@@ -163,8 +178,8 @@ export class Stage {
   plain() { if (!this.r.shadowMap.enabled) return; this.r.shadowMap.enabled = false; this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); this.dirty = true; } // for very slow graphics
   size(w, h) { const px = this.ratio; this.r.setPixelRatio(px); this.r.setSize(w, h, false); this.composer.setPixelRatio(px); this.composer.setSize(w, h); this.bloom.resolution.set(w / 2, h / 2); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.dirty = true; }
   frameAll(instant, inset = {}, only = null) { // point the camera at everything on the bench
-    const b = new T.Box3(), boxes = this.items.children.filter((g) => !only || only.includes(g.userData.id)).map((g) => new T.Box3().setFromObject(g)); for (const x of boxes) { x.max.y = Math.min(x.max.y, 40); b.union(x); } if (b.isEmpty()) b.set(new T.Vector3(-20, 0, -15), new T.Vector3(20, 4, 15)); const c = b.getCenter(new T.Vector3()); c.y = 3;
-    const way = new T.Vector3(0.12, 0.66, 1).normalize(); let D = 40; const probe = this.cam.clone(), pts = []; for (const e of boxes.length ? boxes : [b]) for (const x of [e.min.x, e.max.x]) for (const y of [e.min.y, e.max.y]) for (const z of [e.min.z, e.max.z]) pts.push(new T.Vector3(x, y, z));
+    const b = new T.Box3(), boxes = this.items.children.filter((g) => !only || only.includes(g.userData.id)).map(bounds); for (const x of boxes) { x.max.y = Math.min(x.max.y, 40); b.union(x); } if (b.isEmpty()) b.set(new T.Vector3(-20, 0, -15), new T.Vector3(20, 4, 15)); const c = b.getCenter(new T.Vector3()); c.y = 3;
+    const way = new T.Vector3(0.1, 0.78, 1).normalize(); let D = 30; const probe = this.cam.clone(), pts = []; for (const e of boxes.length ? boxes : [b]) for (const x of [e.min.x, e.max.x]) for (const y of [e.min.y, e.max.y]) for (const z of [e.min.z, e.max.z]) pts.push(new T.Vector3(x, y, z));
     const L = -1 + 2 * (inset.left || 0), R = 1 - 2 * (inset.right || 0), U = 1 - 2 * (inset.top || 0), B = -1 + 2 * (inset.bottom || 0); let off = [0, 0];
     for (; D < 420; D += 1.5) { probe.position.copy(c).addScaledVector(way, D); probe.lookAt(c); probe.updateMatrixWorld(); probe.updateProjectionMatrix(); const s = pts.map((p) => p.clone().project(probe)), x0 = Math.min(...s.map((p) => p.x)), x1 = Math.max(...s.map((p) => p.x)), y0 = Math.min(...s.map((p) => p.y)), y1 = Math.max(...s.map((p) => p.y)); if (x1 - x0 < (R - L) * 0.95 && y1 - y0 < (U - B) * 0.95) { off = [(x0 + x1) / 2 - (L + R) / 2, (y0 + y1) / 2 - (B + U) / 2]; break; } }
     const half = Math.tan((this.cam.fov * Math.PI) / 360) * D, right = new T.Vector3().crossVectors(way.clone().negate(), UP).normalize(), fwd = way.clone().setY(0).normalize().negate(); c.addScaledVector(right, off[0] * half * this.cam.aspect).addScaledVector(fwd, (off[1] * half) / Math.max(0.4, way.y)); const pos = c.clone().addScaledVector(way, D);

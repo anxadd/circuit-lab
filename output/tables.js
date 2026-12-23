@@ -13,7 +13,7 @@ export function dcTables(res, traces = []) {
   const parts = Object.entries(res.parts).map(([id, r]) => {
     return [id, n(r.v, 'V'), n(r.i, 'A'), n(r.power, 'W')];
   });
-  const nodes = Object.entries(res.nodes).filter(([k]) => k !== '0').map(([k, v]) => [k, n(v, 'V')]);
+  const nodes = Object.entries(res.nodes).filter(([k]) => k !== '0' && k[0] !== '~').map(([k, v]) => [k, n(v, 'V')]);
   const more = traces.filter((t) => t.probe && !t.meter && res.parts[t.id]).map((t) => [t.name, n(readTrace(t, res.parts), t.unit)]);
   return [
     { title: 'Parts', heads: ['Part', 'Voltage', 'Current', 'Power'], csvHeads: ['Part', 'Voltage (V)', 'Current (A)', 'Power (W)'], rows: parts,

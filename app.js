@@ -293,7 +293,7 @@ const app = {
         for (const def of list.filter((p) => p.group === g)) {
           const params = Object.fromEntries(def.params.map((s) => [s.key, s.default])), [a, b, c, d] = boxDef(def, params).map((v) => v * UNIT);
           const btn = el('button'); btn.dataset.type = def.type;
-          btn.innerHTML = `<svg viewBox="${a - 3} ${b - 3} ${c - a + 6} ${d - b + 6}" aria-hidden="true">${symbol(def, params)}</svg><span>${def.name}</span>`;
+          btn.innerHTML = `${def.thumb || `<svg viewBox="${a - 3} ${b - 3} ${c - a + 6} ${d - b + 6}" aria-hidden="true">${symbol(def, params)}</svg>`}<span>${def.name}</span>`;
           btn.onclick = () => this.arm(def.type);
           box.append(btn);
         }
@@ -574,7 +574,7 @@ const app = {
     if (!open) return;
     const item = (t, f) => el('button', { textContent: t, role: 'menuitem', onclick: () => { this.menu(false); f(); } });
     m.replaceChildren(item('New circuit', () => this.leaving(() => { this.savedAs = null; this.load(emptyDoc()); })), item('New logic circuit', () => this.leaving(() => { this.savedAs = null; this.load(emptyDoc('logic')); })), item('Save as file', () => download(`${safeName(this.doc.name)}.json`, new Blob([JSON.stringify(this.doc)], { type: 'application/json' }))),
-      ...(this.logic ? [] : [item('Lab report (.docx)', () => openReport(this))]), item('Save circuit image', () => this.saveCircuitImage()), item(this.blueprint ? 'Switch to the paper look' : 'Switch to the blueprint look', () => this.look(!this.blueprint)), item('What the app can and can’t do', () => this.about()), item('Run the accuracy tests', () => { location.href = 'tests/'; }));
+      ...(this.logic ? [] : [item('Lab report (.docx)', () => openReport(this))]), item('Save circuit image', () => this.saveCircuitImage()), item(this.blueprint ? 'Switch to the paper look' : 'Switch to the dark look', () => this.look(!this.blueprint)), item('What the app can and can’t do', () => this.about()), item('Run the accuracy tests', () => { location.href = 'tests/'; }));
     m.firstChild.focus();
   },
   about() {
@@ -587,6 +587,7 @@ const app = {
       h('Sweep'), p('Turns one source into a 1 V (or 1 A) sine and steps its frequency. The other sources are switched off.'),
       h('Vary'), p('Solves DC over and over while one setting changes. Use it for a diode or transistor curve.'),
       h('Semiconductors'), p('Diodes and transistors use the same equations as SPICE at 27 °C, without capacitance or switching delay. Phasor and Sweep treat them as linear around the DC point.'),
+      h('Chips'), p('Logic chips switch at half their supply and drive through about 50 Ω. Inputs left open read as low here, while a real one can read either way. They work in DC, Time and Vary. Phasor and Sweep can’t be used with chips that switch.'),
       p('An op-amp has a gain that falls with frequency and hard output limits, but no slew rate or offset. A perfectly symmetrical oscillator has nothing to kick it off, so give one capacitor a starting voltage.'),
       h('Logic circuits'), p('A separate kind of sheet, from New logic circuit in the menu. Signals are 0, 1 or ? for unknown. All gates have the same tiny delay, so real chips can glitch where this one doesn’t.'),
       h('Motors and sensors'), p('The motor links its current to its speed, with friction, inertia and a load that can stall it. Sensors use their published equations; Vary draws their curves. The LM35 refuses supplies or loads it isn’t rated for.'),

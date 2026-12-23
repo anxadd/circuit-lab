@@ -70,5 +70,20 @@ export function readings(netlist, library, { source, values, cols }) {
     r.notes.forEach((n) => notes.add(n));
   }
   const text = raw.map((c, k) => formatColumn(c, chosen[k].unit));
-  return { heads: ['Obs.', 'Vs', ...cols.map((c) => c.head)], rows: values.map((v, i) => [String(i + 1), supplyText(v), ...text.map((c) => c[i])]), raw, notes: [...notes] };
+  return { units: chosen.map((t) => t.unit), heads: ['Obs.', 'Vs', ...cols.map((c) => c.head)], rows: values.map((v, i) => [String(i + 1), supplyText(v), ...text.map((c) => c[i])]), raw, notes: [...notes] };
 }
+
+// Puts readings taken elsewhere (the 3D bench, or your own lab) next to what
+// the circuit works out to. measured: one list per column, null where missing.
+export function compare(theory, measured, cols, units, values) {
+  const pct = (t, m) => { if (m == null) return '–'; if (Math.abs(t) < 1e-12) return Math.abs(m) < 1e-12 ? '0.00%' : '–'; const e = Math.abs((m - t) / t) * 100; return `${e.toFixed(e < 9.995 ? 2 : 1)}%`; };
+  const heads = ['Vs', ...cols.map((c) => c.head)], errors = theory.map((c, k) => c.map((t, i) => pct(t, measured[k]?.[i]))), calc = theory.map((c, k) => formatColumn(c, units[k])), across = (list) => values.map((v, i) => [supplyText(v), ...list.map((c) => c[i])]);
+  return { theory: { heads, rows: across(calc) }, errors: { heads, rows: across(errors) } };
+}
+// A reading typed by hand. A plain number means volts or milliamps.
+export function typed(text, unit) {
+  const s = String(text ?? '').trim().replace('−', '-'); if (!s) return null; if (unit === 'A' && /^[+-]?(\d+\.?\d*|\.\d+)$/.test(s)) return Number((Number(s) / 1000).toPrecision(12)); return parseValue(s, unit);
+}
+// Shown the way it was typed, with its unit added when it was left off
+export const typedText = (text, unit) => { const s = String(text).trim().replace('-', '−'); return /^[−+]?[\d.]+$/.test(s) ? `${s} ${unit === 'A' ? 'mA' : unit}` : s.replace(/([\d.])\s*([a-zA-Zµμ]+)$/, '$1 $2'); };
+export const REAL_NOTE = 'Readings simulated in Circuit Lab with real-world part and meter tolerances.';

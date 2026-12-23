@@ -87,7 +87,7 @@ export function knob(r, h, colour = '#23272F') {
 // The case every bench instrument shares: warm grey shell with vents, dark
 // front panel, rubber feet. z = d / 2 is the front.
 export function cabinet(w, h, d) {
-  const g = new T.Group(), shell = plastic('#CFCBC2', 0.6), y = h / 2 + 0.8;
+  const g = new T.Group(), shell = plastic('#D3D3CF', 0.6), y = h / 2 + 0.8;
   g.add(box(w, h, d, 1.1, shell, 0, y, 0), box(w - 1.1, h - 1.1, 0.5, 0.35, plastic('#8D8A83', 0.45), 0, y, d / 2), box(w - 1.7, h - 1.7, 0.5, 0.3, plastic('#1E1F21', 0.72), 0, y, d / 2 + 0.12));
   const slot = new T.InstancedMesh(new T.BoxGeometry(0.1, h * 0.42, 0.34), plastic('#4B4944', 0.9), 20), m = new T.Matrix4(); for (let k = 0; k < 20; k++) slot.setMatrixAt(k, m.makeTranslation(k < 10 ? -w / 2 : w / 2, y, -d * 0.3 + (k % 10) * 0.95)); slot.raycast = () => {}; g.add(slot);
   const top = new T.InstancedMesh(new T.BoxGeometry(w * 0.4, 0.08, 0.34), plastic('#4B4944', 0.9), 7); for (let k = 0; k < 7; k++) top.setMatrixAt(k, m.makeTranslation(0, h + 0.8, -d * 0.3 + k * 0.95)); top.raycast = () => {}; g.add(top);
