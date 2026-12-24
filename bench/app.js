@@ -212,7 +212,7 @@ $('files').onclick = () => {
 function backUp() { const b = makeBackup(), n = b.benches.length + b.drawings.length; download(`circuit-lab-backup-${new Date().toISOString().slice(0, 10)}.json`, new Blob([JSON.stringify(b)], { type: 'application/json' })); toast(`Backed up ${n} ${n === 1 ? 'thing' : 'things'}. Keep the file somewhere safe.`); }
 function restore(raw) { try { const r = restoreBackup(raw, { bench: (d) => M.readBench(d, PARTS), drawing: (d) => readDoc(d, PAPER_PARTS) }); toast(`${r.added ? `Restored ${r.added}. They’re under Open, here and in the blueprint.` : 'Everything in that backup is already here.'}${r.bad ? ` ${r.bad} couldn’t be read.` : ''}`); } catch { toast('This browser’s storage is full, so the backup couldn’t be restored.'); } }
 function open(raw) { if (isBackup(raw)) return restore(raw); const was = app.doc; let d; try { d = M.readBench(raw, PARTS); load(d); } catch (e) { if (d) { console.error(e); load(was); } toast(e.message.startsWith('This file') ? e.message : 'This file can’t be opened: it isn’t a Circuit Lab bench.'); } }
-$('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; let raw = null; try { raw = JSON.parse(await f.text()); } catch { /* open() explains */ } open(raw); };
+$('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; if (f.size > 20e6) return toast('This file is too big to be a bench or a backup.'); let raw = null; try { raw = JSON.parse(await f.text()); } catch { /* open() explains */ } open(raw); };
 // Saving never quietly replaces another saved bench that happens to share the name
 let savedAs = null; app.savedAs = () => savedAs;
 $('save').onclick = () => {
