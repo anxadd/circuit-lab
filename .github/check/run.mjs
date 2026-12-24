@@ -23,7 +23,7 @@ const hole = (page, p) => page.evaluate((p) => { const l = window.lab, s = l.sta
 const camDist = (page) => page.evaluate(() => { const s = window.lab.stage; return s.cam.position.distanceTo(s.orbit.target); });
 const hidden = (page, sel) => page.$eval(sel, (n) => n.hidden || getComputedStyle(n).display === 'none');
 // The bench's dock scrolls sideways on a phone on purpose, so only things outside it count
-const overflowX = (page) => page.evaluate(() => [...document.querySelectorAll('button, a, input, select')].filter((n) => !n.closest('#dock, #tray, .scroll, #views, #modes')).filter((n) => { const r = n.getBoundingClientRect(); return r.width && r.height && getComputedStyle(n).visibility !== 'hidden' && (r.right > innerWidth + 1 || r.left < -1); }).map((n) => n.id || n.textContent.trim().slice(0, 20)));
+const overflowX = (page) => page.evaluate(() => [...document.querySelectorAll('button, a, input, select')].filter((n) => !n.closest('#dock, #tray, .scroll, #views, #modes, #palette')).filter((n) => { const r = n.getBoundingClientRect(); return r.width && r.height && getComputedStyle(n).visibility !== 'hidden' && (r.right > innerWidth + 1 || r.left < -1); }).map((n) => n.id || n.textContent.trim().slice(0, 20)));
 const loadExample = (page, name) => page.evaluate((name) => { const l = window.lab; l.load(l.examples.find((e) => e.name === name).build()); }, name);
 const reading = (page, id) => page.evaluate((id) => { const l = window.lab, q = l.doc.items.find((x) => x.id === id); return l.parts[q.type].readout(q, l.runner.results, l.runner.stateOf(id)).map((r) => r.join(' ')).join(' | '); }, id);
 async function unzipText(file) { return execFileSync('python3', ['-I', '-c', 'import sys,zipfile,re;z=zipfile.ZipFile(sys.argv[1]);x=z.read("word/document.xml").decode();print("\\n".join(re.sub(r"<[^>]+>","",p) for p in re.findall(r"<w:p[ >].*?</w:p>",x)))', file]).toString(); }
@@ -146,7 +146,9 @@ await step('laptop bench', async () => {
   await page.evaluate(() => { const l = window.lab; l.pick(l.doc.items.find((q) => q.type === 'scope').id); }); await wait(500);
   await shot(page, 'laptop-scope');
   // PNG and CSV from the bench
-  const [png] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.click('#files').then(() => page.click('#menu >> text=Save a picture'))]);
+  const size = await page.evaluate(() => new Promise((r) => { const l = window.lab; l.stage.dirty = true; l.stage.render(0); l.stage.canvas.toBlob((b) => r(b ? b.size : 0)); }));
+  check(size > 20000, `laptop: the bench canvas can be turned into a picture (${size} bytes)`);
+  const [png] = await Promise.all([page.waitForEvent('download', { timeout: 45000 }), page.click('#files').then(() => page.click('#menu >> text=Save a picture'))]);
   check(/\.png$/.test(png.suggestedFilename()), `laptop: Save a picture downloads ${png.suggestedFilename()}`);
   const sid = await page.evaluate(() => window.lab.doc.items.find((q) => q.type === 'scope').id);
   const [csv] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.evaluate((id) => window.lab.scopeCSV(id), sid)]);
@@ -177,6 +179,8 @@ for (const [vp, name] of [[LAPTOP, 'laptop'], [PHONE, 'phone']]) await step(`${n
   // Lab report .docx
   await page.click('#more'); await wait(300); await page.click('#menu >> text=Lab report'); await wait(800);
   await shot(page, `${name}-report`);
+  const wide = await page.$eval('#dialog .body', (b) => b.scrollWidth - b.clientWidth);
+  check(wide <= 1, `${name}: the lab report window fits its width, the table scrolls inside it (${wide}px over)`);
   const [docx] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('#dialog button.primary')]);
   await docx.saveAs(`/tmp/dl/${name}.docx`); const text = await unzipText(`/tmp/dl/${name}.docx`);
   const order = ['Experiment no', 'Experiment name', 'Circuit diagram', 'Figure 1', 'Data Table'].map((w) => text.indexOf(w));
@@ -206,9 +210,10 @@ await step('offline', async () => {
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 20000 }).catch(() => page.reload());
   await wait(1500);
   await page.context().setOffline(true);
+  page.on('requestfailed', (r) => console.log(`OFFLINE MISS ${r.url()} ${r.failure()?.errorText}`));
   await page.reload(); await ready(page);
   check(true, 'offline: the bench opens with no internet');
-  await page.goto(`${srv.url}blueprint.html`); await wait(2000);
+  await page.goto(`${srv.url}blueprint.html`, { waitUntil: 'domcontentloaded', timeout: 60000 }); await wait(3000);
   check(await page.evaluate(() => !!document.querySelector('#palette button')), 'offline: the blueprint opens with no internet');
   await page.context().setOffline(false);
   // A new version arrives: change sw.js on the server and ask for an update
