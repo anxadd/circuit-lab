@@ -6,12 +6,14 @@
 body{font:400 16px/1.4 B,"Arial Narrow",sans-serif;color:#16264C;background:#FDFEFD;margin:0 auto;padding:20px 16px 40px;max-width:760px}h1{font-size:26px;margin:14px 0 4px}h2{font-size:18px;margin:22px 0 4px}p{margin:4px 0;max-width:65ch}
 ul{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:52px 1fr;padding:5px 0;border-bottom:1px solid #DDEAE3}b{font-weight:600;color:#0F6B4C}.bad b,.bad small{color:#A8330F}small{grid-column:2;font-size:14px}a{color:#1D4FA8}
 </style></head><body>
-<a href="../">Back to the simulator</a>
+<a id="up" href="../blueprint.html">Back to the simulator</a>
 <h1 id="sum">Running the tests</h1>
 <p>Each one compares the simulator with a textbook formula or hand working, or checks that it refuses a circuit it shouldn’t answer.</p>
 <div id="out"></div>
 <script type="module">
 import { tests } from './kit.js';
+import { goUp, arrive } from '../output/backstep.js';
+arrive(); document.getElementById('up').onclick = (e) => { e.preventDefault(); goUp('../blueprint.html'); };
 import './engine.test.js';
 import './editor.test.js';
 import './spice.test.js';

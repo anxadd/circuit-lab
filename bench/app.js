@@ -10,6 +10,7 @@ import { format } from '../parts/units.js';
 import { download, safeName, toCSV } from '../output/files.js';
 import { toSchematic } from './schematic.js';
 import { newSeed } from './real.js';
+import { backstep, visit, arrive } from '../output/backstep.js';
 import { makeBackup, restoreBackup, isBackup, protect } from '../output/backup.js';
 import { readings } from '../output/report.js';
 import { toNetlist as drawnNet, readDoc } from '../editor/document.js';
@@ -213,7 +214,7 @@ $('real').onclick = () => app.setReal(0);
 app.schematic = (report, taken) => {
   try { const { doc, notes } = toSchematic(report ? { ...app.doc, report } : app.doc, PARTS, BENCH_LIBRARY, runner.results, (p) => runner.volts(p));
     if (taken && doc.report) { const cols = doc.report.cols, t = readings(drawnNet(doc, PAPER_PARTS).netlist, PAPER_PARTS, { source: doc.report.source, values: taken.supply, cols }), by = (list) => Object.fromEntries(cols.map((c, k) => [c.key, list(k)])); Object.assign(doc.report, { from: 'bench', compare: true, bench: { supply: taken.supply, raw: by((k) => taken.rows.map((r) => r[k])), theory: by((k) => t.raw[k]) } }); }
-    localStorage.setItem('circuit-lab.from-bench', JSON.stringify({ doc, notes, report: !!report })); location.href = 'blueprint.html'; } catch (e) { toast(e.name === 'QuotaExceededError' ? 'This browser’s storage is full, so the drawing couldn’t be passed on.' : e.message); }
+    localStorage.setItem('circuit-lab.from-bench', JSON.stringify({ doc, notes, report: !!report })); visit('blueprint.html'); } catch (e) { toast(e.name === 'QuotaExceededError' ? 'This browser’s storage is full, so the drawing couldn’t be passed on.' : e.message); }
 };
 $('draw').onclick = () => app.schematic();
 app.preview = preview; $('check').onclick = () => { $('check').setAttribute('aria-pressed', side.toggleCheck()); if (small.matches) body.classList.remove('parts'); };
@@ -238,7 +239,7 @@ const loop = (t) => { try { if (!app.still) frame(t); } catch (e) { console.erro
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function start() {
   resize(); const link = location.hash.startsWith('#b='); let doc = null;
-  if (link) { try { doc = M.readBench(await Keep.unpack(location.hash.slice(3)), PARTS); history.replaceState(null, '', location.pathname); } catch { toast('That link is damaged, so its bench couldn’t be opened.'); } }
+  if (link) { try { doc = M.readBench(await Keep.unpack(location.hash.slice(3)), PARTS); history.replaceState(history.state, '', location.pathname); } catch { toast('That link is damaged, so its bench couldn’t be opened.'); } }
   if (!doc) { const l = Keep.last(); if (l) { try { doc = M.readBench(l, PARTS); } catch { /* start fresh */ } } } await Promise.race([document.fonts.load('600 20px "Lab Text"').catch(() => {}), wait(1500)]);
   tray(); $('find').oninput = tray;
   window.boot?.step('Placing the parts'); await wait(0);
@@ -249,6 +250,17 @@ async function start() {
   if (!calm) { stage.room.power(true, true); body.classList.add('waking'); const wake = () => { if (!body.classList.contains('waking')) return; body.classList.add('awake'); body.classList.remove('waking'); }; setTimeout(wake, 750); addEventListener('pointerdown', wake, { once: true }); addEventListener('keydown', wake, { once: true }); }
   frame(performance.now()); window.boot?.ready(); requestAnimationFrame(loop);
 }
+// What the phone's back swipe closes, before it leaves the bench
+arrive(); $('blueprint').onclick = (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); visit('blueprint.html'); };
+backstep(() => [
+  !side.checking && !!app.doc.lab && !$('side').hidden && { key: 'lab', close() { side.leave(); toast('Left the lab. Undo brings the guide back.'); } },
+  body.classList.contains('parts') && { key: 'parts', close: () => $('partsBtn').click() },
+  side.checking && { key: 'check', close: () => $('check').click() },
+  selecting && { key: 'select', close: () => $('select').click() },
+  tool && { key: 'tool', close: cancel },
+  chosen().length > 0 && { key: 'chosen', close: () => pick(null) },
+  !$('menu').hidden && { key: 'menu', close: closeMenu },
+].filter(Boolean));
 start();
 if ('serviceWorker' in navigator) {
   let had = !!navigator.serviceWorker.controller; // everything is saved as you go, so reloading loses only the undo steps

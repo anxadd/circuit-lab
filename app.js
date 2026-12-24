@@ -15,6 +15,7 @@ import { attachInput } from './editor/input.js';
 import { EXAMPLES } from './editor/examples.js';
 import * as store from './editor/storage.js';
 import { protect } from './output/backup.js';
+import { backstep, visit, goUp, arrive } from './output/backstep.js';
 import { Panel } from './output/panel.js';
 import { readTrace, traceList } from './output/traces.js';
 import { download, safeName, svgImage, fontCSS } from './output/files.js';
@@ -575,7 +576,7 @@ const app = {
     if (!open) return;
     const item = (t, f) => el('button', { textContent: t, role: 'menuitem', onclick: () => { this.menu(false); f(); } });
     m.replaceChildren(item('New circuit', () => this.leaving(() => { this.savedAs = null; this.load(emptyDoc()); })), item('New logic circuit', () => this.leaving(() => { this.savedAs = null; this.load(emptyDoc('logic')); })), item('Save as file', () => download(`${safeName(this.doc.name)}.json`, new Blob([JSON.stringify(this.doc)], { type: 'application/json' }))),
-      ...(this.logic ? [] : [item('Lab report (.docx)', () => openReport(this))]), item('Save circuit image', () => this.saveCircuitImage()), item(this.blueprint ? 'Switch to the paper look' : 'Switch to the dark look', () => this.look(!this.blueprint)), item('What the app can and can’t do', () => this.about()), item('Run the accuracy tests', () => { location.href = 'tests/'; }));
+      ...(this.logic ? [] : [item('Lab report (.docx)', () => openReport(this))]), item('Save circuit image', () => this.saveCircuitImage()), item(this.blueprint ? 'Switch to the paper look' : 'Switch to the dark look', () => this.look(!this.blueprint)), item('What the app can and can’t do', () => this.about()), item('Run the accuracy tests', () => visit('tests/')));
     m.firstChild.focus();
   },
   about() {
@@ -606,6 +607,15 @@ app.logicPanel = new LogicPanel(app);
 attachInput(svg, app);
 $('undo').onclick = () => app.step('undo'); $('redo').onclick = () => app.step('redo'); $('fit').onclick = () => app.fit();
 $('open').onclick = () => app.openDialog(); $('save').onclick = () => app.save(); $('go').onclick = () => app.run();
+// What the phone's back swipe closes, before it leaves the drawing
+arrive(); $('bench').onclick = (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); goUp('./'); };
+backstep(() => [
+  app.result && !$('results').hidden && { key: 'results', close: () => $('closeResults').click() },
+  app.armed && { key: 'armed', close() { app.disarm(); app.update(); } },
+  app.selected && { key: 'selected', close: () => app.select(null) },
+  $('dialog').open && { key: 'dialog', close: () => app.dialogClose() },
+  !$('menu').hidden && { key: 'menu', close: () => app.menu(false) },
+].filter(Boolean));
 $('more').onclick = (e) => { e.stopPropagation(); app.menu($('menu').hidden); };
 document.addEventListener('pointerdown', (e) => { if (!$('menu').hidden && !$('menu').contains(e.target) && !$('more').contains(e.target)) app.menu(false); });
 $('message').lastElementChild.onclick = () => { if (app.hinting) { app.disarm(); app.update(); } else { app.message(null); app.errorShown = false; if (app.bad.length) { app.bad = []; app.refresh(); } } };
