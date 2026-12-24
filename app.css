@@ -291,3 +291,4 @@ dialog p { margin: 8px 0; max-width: 65ch; }
 @media (max-width: 760px) { .blue #palette h2 { display: none; } .blue #top { gap: 5px; } .blue #top button, .blue #top a { padding: 0 8px; font-size: 14px; } .blue #top button.icon { width: 32px; padding: 0; } .blue #top button svg { width: 18px; height: 18px; } .blue #top #name { flex: 1 1 60px; padding: 0 4px; } }
 @media (max-height: 500px) and (min-width: 561px) { .blue #palette h2 { display: none; } .blue #palette { padding-top: 6px; } }
 @media (min-width: 761px) and (min-height: 501px) { .blue #palette { overflow-x: hidden; } }
+@media (max-width: 760px) { #app { grid-template-rows: auto auto minmax(0, 1fr) auto auto; } .blue #top { flex-wrap: wrap; padding: 6px 6px 2px; row-gap: 4px; justify-content: flex-end; } .blue #top #name { order: 9; flex: 1 0 100%; max-width: none; min-height: 28px; } .blue #undo { margin-right: 0; } }

@@ -1,6 +1,6 @@
 // Drawing the bench as a schematic: same connections, same answers.
 import { test, ok, near } from './kit.js';
-import { solveDC } from '../engine/index.js';
+import { solveDC, solveTime } from '../engine/index.js';
 import { LIBRARY } from '../parts/index.js';
 import { toNetlist, readDoc } from '../editor/document.js';
 import { readings } from '../output/report.js';
@@ -27,3 +27,4 @@ test(G, '200 random circuits: drawing always matches the bench', () => {
     try { toSchematic(d, PARTS, LIB); drawn++; } catch (e) { ok(/no complete circuit/i.test(e.message), `circuit ${t}: ${e.message}`); }
   } ok(drawn > 100, `${drawn} drawn`);
 });
+test(G, 'A flasher opens in Time mode and really flashes', () => { const r = new Runner(PARTS, LIB), d = ex('Flashing LEDs'); r.update(d); r.tick(0.05, 1e9); const { doc } = toSchematic(d, PARTS, LIB, r.results, (p) => r.volts(p)); ok(doc.run.mode === 'time', doc.run.mode); const t = solveTime(toNetlist(doc, LIBRARY).netlist, LIBRARY, { stop: doc.run.stop, start: 'empty' }), i = t.parts.LED1.i; let n = 0; for (let k = 1; k < i.length; k++) if ((i[k] > 3e-3) !== (i[k - 1] > 3e-3)) n++; ok(n >= 6, `${n} changes in ${doc.run.stop} s`); });

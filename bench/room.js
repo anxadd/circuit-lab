@@ -77,7 +77,7 @@ export class Room {
     const band = plate(W + 0.5, D + 0.5, 9.8, 0.7, new T.MeshStandardMaterial({ color: HOT, roughness: 0.5, emissive: HOT, emissiveIntensity: 0.28 })); band.position.set(0, -5.4, -5);
     const mg = plate(w, d, 5, 0.42, new T.MeshStandardMaterial({ map, roughness: 0.66 })), uv = mg.geometry.attributes.uv, ps = mg.geometry.attributes.position; for (let k = 0; k < uv.count; k++) uv.setXY(k, ps.getX(k) / w + 0.5, ps.getY(k) / d + 0.5); mg.position.set(0, -0.44, 2.5);
     const under = plate(W - 22, D - 22, 6, 7, dark); under.position.set(0, -14.4, -5); const foot = new T.Mesh(new T.CylinderGeometry(24, 34, 50, 4, 1), dark); foot.rotation.y = Math.PI / 4; foot.scale.set(1.5, 1, 0.9); foot.position.set(0, -39, -5);
-    g.add(top, band, mg, under, foot); this.bridge.position.set(0, 0, -D / 2 + 2.2); return true;
+    g.add(top, band, mg, under, foot); this.bridge.position.set(0, this.bridge.position.y, -D / 2 + 2.2); this.posts?.forEach((p) => { p.position.z = this.bridge.position.z - 1; }); return true;
   }
 
   gauges() { // the instrument bridge at the back of the console
@@ -104,6 +104,9 @@ export class Room {
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `600 33px ${FONT}`; for (let n = 0; n <= step; n++) { const a = A(n / step); g.fillText(String(Number(((full / k) * (n / step)).toPrecision(3))), cx + Math.cos(a) * (R - 58), cy + Math.sin(a) * (R - 58)); } g.font = `46px ${WIDE}`; g.fillText(pre + d.unit, cx, cy - 92); g.fillStyle = d.lit ? HOT : 'rgba(26,26,25,.18)'; g.beginPath(); g.arc(30, h - 30, 11, 0, 7); g.fill(); });
   }
   // What the gauges are pointed at: { id, what, v, i }
+  // Rises on two posts when something tall would hide it
+  lift(to) { this.liftTo = to; if (!this.posts) { this.posts = [-1, 1].map((s) => { const p = box(3.2, 1, 3.2, 0, plastic('#1D1C1A', 0.7), s * 36, 0, -1); p.visible = false; this.bridge.parent.add(p); return p; }); } }
+  rise(dt) { const b = this.bridge, y = b.position.y, to = this.liftTo || 0; if (Math.abs(y - to) < 0.01) { if (y !== to) b.position.y = to; else return false; } else b.position.y += (to - y) * Math.min(1, dt * 5); this.posts?.forEach((p) => { p.visible = b.position.y > 0.05; p.scale.y = Math.max(0.01, b.position.y + 1); p.position.y = p.scale.y / 2; p.position.z = b.position.z - 1; }); return true; }
   read(r, dt) {
     let moved = this.say(r.id, r.what); const ease = 1 - Math.exp(-dt / 0.15), sq = { v: (r.v || 0) ** 2, i: (r.i || 0) ** 2, w: r.w || 0 }; // true RMS, so AC reads sensibly too
     if (this.fresh !== r.id) { this.fresh = r.id; this.mean = sq; } else for (const k in sq) this.mean[k] = Math.abs(sq[k] - this.mean[k]) < 1e-9 * Math.abs(sq[k]) || (!sq[k] && Math.abs(this.mean[k]) < 1e-7) ? sq[k] : this.mean[k] + (sq[k] - this.mean[k]) * ease; this.value = { v: Math.sqrt(this.mean.v), i: Math.sqrt(this.mean.i), w: Math.abs(this.mean.w) };
@@ -124,6 +127,6 @@ export class Room {
   }
   keepIn(cam, target) { // inside the walls, above the table, and never through the gauges
     const p = cam.position, r = Math.hypot(p.x, p.z); if (r > ROOM.radius) { p.x *= ROOM.radius / r; p.z *= ROOM.radius / r; } p.y = Math.min(ROOM.top, p.y); target.x = Math.max(-this.W / 2, Math.min(this.W / 2, target.x)); target.z = Math.max(-this.D / 2, Math.min(this.D / 2, target.z)); target.y = Math.max(0, Math.min(40, target.y));
-    const low = Math.abs(p.x) < this.W / 2 + 6 && Math.abs(p.z + 5) < this.D / 2 + 6 ? 3 : -30, z = this.bridge.position.z; p.y = Math.max(low, p.y); if (Math.abs(p.x) < 56 && Math.abs(p.z - z) < 11) p.y = Math.max(18, p.y);
+    const low = Math.abs(p.x) < this.W / 2 + 6 && Math.abs(p.z + 5) < this.D / 2 + 6 ? 3 : -30, z = this.bridge.position.z; p.y = Math.max(low, p.y); if (Math.abs(p.x) < 56 && Math.abs(p.z - z) < 11) p.y = Math.max(18 + this.bridge.position.y, p.y);
   }
 }

@@ -5,6 +5,7 @@
 // between two levels, as in a textbook. The finished drawing is read back and
 // its connections compared with the bench, so a wrong drawing is never shown.
 import { LIBRARY } from '../parts/index.js';
+import { solveDC } from '../engine/index.js';
 import { emptyDoc, cleanWires, toNetlist as drawingNet, readDoc } from '../editor/document.js';
 import { pinsOf, pinDefs, boxDef } from '../editor/geometry.js';
 import * as M from './model.js';
@@ -50,7 +51,10 @@ export function toSchematic(doc, parts, library, results = {}, volts = () => nul
   const out = { ...emptyDoc(), name: doc.name, report: doc.report || null }; let x0 = 0, grounds = 0;
   for (const g of new Set(list.map((p) => top(p.nets[0])))) x0 = draw(list.filter((p) => top(p.nets[0]) === g), volt, out, x0, () => `GND${++grounds}`) + COL;
   const signal = list.find((p) => p.type === 'voltage-signal'); if (signal) out.run = { ...out.run, mode: 'time', stop: 4 / signal.params.freq }; const beat = rhythm(list); if (beat) { const t = list.find((p) => p.type === 'chip-555'), c = list.find((p) => p.type === 'capacitor' && p.nets.includes(t.nets[1])); out.run = { ...out.run, mode: 'time', stop: beat }; out.traces = [`${t.id}:p0`, ...(c ? [`${c.id}:v`] : [])]; }
-  const done = readDoc(cleanWires(out, LIBRARY), LIBRARY); same(done, list); return { doc: done, notes };
+  const done = readDoc(cleanWires(out, LIBRARY), LIBRARY); same(done, list);
+  // Flashers have no steady state, so DC would only refuse. Open those in Time,
+  // for long enough to see several flashes, with the capacitors on the graph.
+  if (done.run.mode === 'dc') { const caps = list.filter((p) => p.type === 'capacitor'), rc = Math.max(0, ...caps.map((c) => c.params.c * Math.max(0, ...list.filter((p) => p.type === 'resistor' && p.nets.some((n) => c.nets.includes(n))).map((p) => p.params.r)))); if (rc) try { solveDC(drawingNet(done, LIBRARY).netlist, LIBRARY); } catch { Object.assign(done.run, { mode: 'time', stop: Number((8 * rc).toPrecision(1)) }); done.traces = caps.slice(0, 2).map((c) => `${c.id}:v`); } } return { doc: done, notes };
 }
 
 // Chips get a band of their own just above the ground line, with every signal

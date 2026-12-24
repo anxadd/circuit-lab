@@ -189,6 +189,8 @@ function readTaken(r, ids) {
 // Checks a file or a saved copy before using it. Throws a readable reason.
 export function readDoc(raw, library) {
   const bad = (why) => { throw new Error(`This file can't be opened: ${why}`); };
+  if (raw?.kind === 'circuit-lab-backup') bad('it’s a backup. Open it on the 3D bench to restore it.');
+  if (raw?.kind === 'bench') bad('it’s a 3D bench. Open it on the 3D bench.');
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.parts) || !Array.isArray(raw.wires)) bad("it isn't a Circuit Lab circuit.");
   if (raw.version > VERSION) bad('it was made by a newer version. Reload the app to update it.');
   const int = Number.isInteger, seen = new Set(), kind = raw.kind === 'logic' ? 'logic' : 'circuit';

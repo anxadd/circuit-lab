@@ -57,7 +57,7 @@ export class Stage {
 
   // ---- keeping up with the bench ----
   set(doc, picked = this.picked, group = this.group) {
-    this.doc = doc; this.picked = picked; this.room.table(...doc.items.reduce((m, q) => (q.legs ? m : [Math.max(m[0], Math.abs(q.x) + 14), Math.max(m[1], Math.abs(q.z) + 10)]), [0, 0])); const seen = new Set();
+    this.doc = doc; this.picked = picked; this.room.table(...doc.items.reduce((m, q) => (q.legs ? m : [Math.max(m[0], Math.abs(q.x) + 14), Math.max(m[1], Math.abs(q.z) + 10)]), [0, 0])); this.room.lift(doc.items.some((q) => ['scope'].includes(q.type)) ? 11 : 0); const seen = new Set();
     for (const q of doc.items) {
       const def = this.parts[q.type], feet = def.bendy ? q.legs.map((p) => M.where(doc, p, this.parts)) : null, onto = def.plugs && M.boardAt(doc, q.x, q.z);
       const look = { ...q, x: 0, z: 0, tips: 0, legs: 0, params: this.shape(def, q.params) }, key = JSON.stringify([look, feet, !!onto]); seen.add(q.id); let v = this.views.get(q.id);
@@ -161,6 +161,7 @@ export class Stage {
   frameAll(instant, inset = {}, only = null) { // point the camera at everything on the bench
     const b = new T.Box3(), boxes = this.items.children.filter((g) => !only || only.includes(g.userData.id)).map(bounds); for (const x of boxes) { x.max.y = Math.min(x.max.y, 40); b.union(x); } if (b.isEmpty()) b.set(new T.Vector3(-20, 0, -15), new T.Vector3(20, 4, 15)); const c = b.getCenter(new T.Vector3()); c.y = 3;
     const way = new T.Vector3(0.16, 0.66, 1).normalize(); let D = 30; const probe = this.cam.clone(), pts = []; for (const e of boxes.length ? boxes : [b]) for (const x of [e.min.x, e.max.x]) for (const y of [e.min.y, e.max.y]) for (const z of [e.min.z, e.max.z]) pts.push(new T.Vector3(x, y, z));
+    if (this.room.liftTo && !only && this.cam.aspect > 1.2) for (const x of [-49, 49]) pts.push(new T.Vector3(x, this.room.liftTo + 13, this.room.bridge.position.z));
     const L = -1 + 2 * (inset.left || 0), R = 1 - 2 * (inset.right || 0), U = 1 - 2 * (inset.top || 0), B = -1 + 2 * (inset.bottom || 0); let off = [0, 0];
     for (; D < 420; D += 1.5) { probe.position.copy(c).addScaledVector(way, D); probe.lookAt(c); probe.updateMatrixWorld(); probe.updateProjectionMatrix(); const s = pts.map((p) => p.clone().project(probe)), x0 = Math.min(...s.map((p) => p.x)), x1 = Math.max(...s.map((p) => p.x)), y0 = Math.min(...s.map((p) => p.y)), y1 = Math.max(...s.map((p) => p.y)); if (x1 - x0 < (R - L) * 0.95 && y1 - y0 < (U - B) * 0.95) { off = [(x0 + x1) / 2 - (L + R) / 2, (y0 + y1) / 2 - (B + U) / 2]; break; } }
     const half = Math.tan((this.cam.fov * Math.PI) / 360) * D, right = new T.Vector3().crossVectors(way.clone().negate(), UP).normalize(), fwd = way.clone().setY(0).normalize().negate(); c.addScaledVector(right, off[0] * half * this.cam.aspect).addScaledVector(fwd, (off[1] * half) / Math.max(0.4, way.y)); const pos = c.clone().addScaledVector(way, D);
@@ -169,7 +170,7 @@ export class Stage {
   live(runner, dt) { // screens, lights, knobs, motors, currents
     const R = runner.results; let top = 0; for (const k in runner.nodes) top = Math.max(top, Math.abs(runner.nodes[k])); this.top = top; const sig = `${runner.time.toFixed(4)}${runner.paused}`; if (sig !== this.sig) { this.sig = sig; this.dirty = true; }
     for (const q of this.doc.items) { const v = this.views.get(q.id); if (!v) continue; if (q.type === 'board') { const u = v.g.userData, on = this.show.xray; if (u.bars.visible !== on) { u.bars.visible = on; u.skin.opacity = on ? 0.16 : 1; u.skin.depthWrite = !on; u.print.material.opacity = on ? 0.45 : 1; this.dirty = true; } if (on) { u.strips.forEach((s, k) => u.bars.setColorAt(k, voltColour(this.stripVolts(runner, q, s), top))); u.bars.instanceColor.needsUpdate = true; } continue; } v.def.live?.(v.g, R, q, dt, runner.stateOf(q.id)); }
-    this.room.power(!this.show.dark); if (this.room.tick(dt)) this.dirty = true; if (this.room.read(this.aimed(runner), dt)) this.dirty = true;
+    this.room.power(!this.show.dark); if (this.room.tick(dt)) this.dirty = true; if (this.room.rise(dt)) { this.dirty = true; this.r.shadowMap.needsUpdate = true; } if (this.room.read(this.aimed(runner), dt)) this.dirty = true;
     const k = this.room.lamp; if (k !== this.lit) { this.lit = k; this.dirty = true; for (const [l, day, night] of this.lights) l.intensity = night + (day - night) * k; this.scene.environmentIntensity = 0.07 + 0.55 * k; }
     let n = 0; for (const q of this.doc.items) if (q.type === 'led' && n < 3) { const h = this.views.get(q.id)?.g.userData.halo; if (!h || h.material.opacity < 0.02) continue; const l = this.lamps[n++]; h.getWorldPosition(l.position); l.position.y += 1.2; l.color.copy(h.material.color); l.intensity = h.material.opacity * (this.show.dark ? 190 : 26); } for (; n < 3; n++) this.lamps[n].intensity = 0;
     this.dots.count = 0; if (this.show.current && runner.sim) this.flow(runner, dt); 

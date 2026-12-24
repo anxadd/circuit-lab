@@ -189,3 +189,5 @@ body.waking > :is(#top, #parts, #dock, #side, #panel, #note) { opacity: 0; } bod
 @media (min-width: 761px) and (max-width: 1500px) { body.side #dock button span { display: none; } body.side #dock :is(#wire, #play, #check) span { display: inline; } }
 @media (min-width: 761px) and (max-width: 1120px) { body.side #dock button span { display: none !important; } }
 @media (max-width: 760px), (max-height: 480px) { #name { font: 600 16px/1 "Lab Text", "Chakra Petch", sans-serif; } }
+/* On a phone the name gets its own line, so it isn't cut off */
+@media (max-width: 760px) { #top { flex-wrap: wrap; row-gap: 2px; } #top #name { order: 9; flex: 1 0 100%; max-width: none; min-height: 30px; padding: 0 6px; } #top #files { margin-right: auto; } #note { top: calc(98px + var(--top)); } }

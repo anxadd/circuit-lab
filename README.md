@@ -23,6 +23,16 @@ After a DC or Time run, dots move along the wires to show the solved currents, a
 
 If a circuit has no single answer, the app says why instead of showing a number.
 
+## If something goes wrong later
+
+- **Old version, or it won't open:** go to `update.html` on the site. It downloads everything again and keeps your saved work.
+- **"Part of the app didn't download":** an ad blocker is probably stopping a file. Turn it off for this site.
+- **Moving to another phone or laptop:** Open, Back up all my work. On the other device, Open, Open a file, and pick that backup. It adds to what's there and never overwrites.
+- **A change broke it:** on GitHub, find the last commit with a green tick, and undo the ones after it with `git revert <commit>`. The site updates itself about a minute after a push.
+- **Asking someone, or an AI, to fix it:** give them this repository, this file, and what you clicked. `npm test` tells them if they broke anything.
+
+Work is saved in the browser, not on GitHub, so clearing the browser's data deletes it. Make a backup now and then.
+
 ## Run it on your own computer
 
     python3 -m http.server
@@ -80,7 +90,7 @@ A bench part goes in `bench/parts/`. It has `pins` (or `bendy` legs), `circuit()
 - Bench chips: a floating input reads low, where a real one would pick up noise. All chips share one switching delay, and flip-flops start at 0.
 - Phasor and Sweep refuse circuits with chips that switch. DC refuses ones that never settle, such as a 555 timer; Time shows those.
 - Real-world parts covers value tolerance and meter error only. Diodes, transistors, chips, contact resistance and temperature drift stay ideal, and the tolerances are typical ones, not measured.
-- The Word report has been opened in LibreOffice and checked against the file format, not in Word itself.
+- The Word report has been opened in LibreOffice and checked strictly against the file format, not in Word itself.
 - The relay's coil has no inductance, so it makes no spike when switched off.
 - Burn-out limits are typical datasheet ratings and the time taken is a guess. Damaged parts always fail open.
 - 3D speed has not been measured on a real phone or graphics card.
@@ -88,6 +98,6 @@ A bench part goes in `bench/parts/`. It has `pins` (or `bendy` legs), `circuit()
 - Op-amps have no slew rate, offset or output resistance. Transformer cores never saturate.
 - Logic gates all share one delay, and glitches are not drawn.
 - Light sensors, stepper and servo motors, and microcontrollers are not included.
-- Testing so far is in Chromium, including simulated phone sizes and touch. The bench has also been opened in Zen, a Firefox-based browser. Real phones and Safari are untested.
+- Testing so far is in Chromium, including simulated phone sizes and touch. The bench has also been opened in Zen, a Firefox-based browser. Real phones and Safari are untested. Sounds were measured, not heard.
 
 The fonts are Chakra Petch and Michroma, under the SIL Open Font License (`assets/chakra-LICENSE.txt`, `assets/michroma-LICENSE.txt`). They are cut down to the characters the app uses, renamed, and given an Ω and µ drawn to match.

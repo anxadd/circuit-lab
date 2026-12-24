@@ -253,6 +253,7 @@ export function wireCurrents(d, parts, results, state = {}) {
 // ---- files ----
 export function readBench(raw, parts) {
   const bad = (why) => { throw new Error(`This file can't be opened: ${why}`); };
+  if (raw && Array.isArray(raw.parts) && raw.kind !== 'bench') bad('it’s a drawing. Open it in the blueprint editor.');
   if (!raw || raw.kind !== 'bench' || !Array.isArray(raw.items) || !Array.isArray(raw.wires)) bad("it isn't a Circuit Lab bench.");
   if (raw.version > VERSION) bad('it was made by a newer version. Reload the app to update it.');
   if (raw.items.length > 1000 || raw.wires.length > 4000) bad('it has more parts than the bench can hold.');
