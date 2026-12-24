@@ -102,7 +102,7 @@ A bench part goes in `bench/parts/`. It has `pins` (or `bendy` legs), `circuit()
 - Semiconductors have no capacitance or switching delay, stay at 27 °C and never fail.
 - Op-amps have no slew rate, offset or output resistance. Transformer cores never saturate.
 - Logic gates all share one delay, and glitches are not drawn.
-- Light sensors, stepper and servo motors, and microcontrollers are not included.
+- Servo motors and microcontrollers are not included. The light-dependent resistor and photodiode are on the bench only, not in the blueprint.
 - Testing so far is in Chromium, including simulated phone sizes and touch. The bench has also been opened in Zen, a Firefox-based browser. Real phones and Safari are untested. Sounds were measured, not heard.
 
 The fonts are Chakra Petch and Michroma, under the SIL Open Font License (`assets/chakra-LICENSE.txt`, `assets/michroma-LICENSE.txt`). They are cut down to the characters the app uses, renamed, and given an Ω and µ drawn to match.

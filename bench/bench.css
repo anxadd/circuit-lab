@@ -87,7 +87,10 @@ select option { background: #191918; }
   #partsBtn { display: inline-flex; }
   #parts { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(66px + var(--bot)); height: min(52vh, 420px); display: none; z-index: 4; }
   body.parts #parts { display: flex; } #tray .row { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
-  #dock { left: 8px; right: 8px; translate: 0 0; bottom: calc(8px + var(--bot)); overflow-x: auto; scrollbar-width: none; } #dock > * { flex: none; padding: 0 10px; }
+  #dock { left: 8px; right: 8px; translate: 0 0; bottom: calc(8px + var(--bot)); overflow-x: auto; scrollbar-width: none; }
+  #dock[data-more=r] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+  #dock[data-more=l] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px); mask-image: linear-gradient(90deg, transparent, #000 40px); }
+  #dock[data-more=lr] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); } #dock > * { flex: none; padding: 0 10px; }
   #colours { bottom: calc(66px + var(--bot)); }
   #panel, #panel.wide { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(66px + var(--bot)); max-height: 40vh; padding: 12px; }
   body.parts #panel { display: none; } #panel.wide { max-height: 66vh; }
