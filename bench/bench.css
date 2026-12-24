@@ -227,3 +227,4 @@ button.x { flex: none; width: 32px; min-height: 32px; padding: 0; } button.x svg
   #note { top: calc(54px + var(--top)); }
 }
 @media (max-width: 760px), (max-height: 480px) { body.side #dock { left: 8px; } }
+#tray small { font-size: 11px; line-height: 1.15; color: var(--on-soft); opacity: .8; margin-top: 2px; font-weight: 400; }

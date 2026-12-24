@@ -17,12 +17,15 @@ export function switching({ type, count, home, sense, react, elements, delay }) 
 // 74HC family. Inputs switch at half the supply with a little hysteresis, and
 // outputs pull to either rail through 50 ohms (30 for the 4511's drivers).
 //   logic(inputs, was, state) -> outputs, where was = inputs before the change
-export function logicChip({ type, pins, vcc, gnd, inputs, outputs, logic, ohms = 50 }) {
+//   trip   where inputs switch, going down and up, as a share of the supply
+//   ttl    a 74LS part: switches near 1.3 V, and an open input counts as high
+//   open   outputs that only pull low (open collector)
+export function logicChip({ type, pins, vcc, gnd, inputs, outputs, logic, ohms = 50, ttl = false, trip = ttl ? [0.22, 0.3] : [0.45, 0.55], open = [], extra = [], delay = 1e-8 }) {
   return Object.assign(switching({
-    type, count: pins, home: gnd, delay: 1e-8,
-    sense(v, p, L) { const top = v[vcc] - v[gnd], on = top > (L.bits?.[0] ? 1.7 : 2); return [on, top < -0.6, ...inputs.map((k, j) => on && v[k] - v[gnd] > top * (L.bits?.[j + 2] ? 0.45 : 0.55))]; },
-    react(bits, was, L) { if (!bits[0]) { delete L.q; return outputs.map(() => null); } return logic(bits.slice(2), was?.[0] ? was.slice(2) : null, L); },
-    elements: (L) => [[vcc, gnd, L.bits?.[1] ? 0.4 : 4e-6], ...outputs.flatMap((k, j) => (L.out[j] == null ? [] : [[k, L.out[j] ? vcc : gnd, 1 / ohms]]))],
+    type, count: pins, home: gnd, delay,
+    sense(v, p, L) { const top = v[vcc] - v[gnd], on = top > (L.bits?.[0] ? 1.7 : 2); return [on, top < -0.6, ...inputs.map((k, j) => on && v[k] - v[gnd] > top * trip[L.bits?.[j + 2] ? 0 : 1])]; },
+    react(bits, was, L) { if (!bits[0]) { for (const k of ['q', 'r', 'm']) delete L[k]; return outputs.map(() => null); } return logic(bits.slice(2), was?.[0] ? was.slice(2) : null, L); },
+    elements: (L) => [[vcc, gnd, L.bits?.[1] ? 0.4 : 4e-6], ...(ttl ? inputs.map((k) => [k, vcc, 1 / 2e4]) : []), ...extra, ...outputs.flatMap((k, j) => (L.out[j] == null || (L.out[j] && open.includes(k)) ? [] : [[k, L.out[j] ? vcc : gnd, 1 / ohms]]))],
   }), { inputs, outputs });
 }
 
@@ -62,11 +65,12 @@ export function opamp({ type, high, low, slew, gbw, gain = 2e5, quiet }) {
   };
 }
 
-// 78xx regulator: in, ground, out. Needs about 2 V of headroom.
+// 78xx regulator: in, ground, out. Needs about 2 V of headroom. A negative v is
+// a 79xx. The LM317 is the 1.25 V one, with its ground pin called ADJ.
 export const regulator = {
-  type: 'bench-regulator', nonlinear: true, floats: true, branches: 1, params: [{ key: 'v', label: 'Output', default: 5 }], pins: [{ name: 'in' }, { name: 'ground' }, { name: 'out' }],
+  type: 'bench-regulator', nonlinear: true, floats: true, branches: 1, params: [{ key: 'v', label: 'Output', default: 5 }], idle: (p) => (Math.abs(p.v) < 2 ? 3e-6 : 5e-4), pins: [{ name: 'in' }, { name: 'ground' }, { name: 'out' }],
   links: () => [{ a: 0, b: 1, kind: 'conducts' }, { a: 2, b: 1, kind: 'conducts' }],
-  mode(s, p) { const vin = s.v(0, 1), out = -s.i(); return out > 1.5 * (1 + 1e-9) || (s.memory.m === 2 && s.v(2, 1) < p.v - 0.05 && vin > p.v + 2) ? 2 : vin - 2 < p.v ? (vin < 2 ? 3 : 1) : 0; },
-  stamp(s, p) { const m = this.mode(s, p); if (m !== s.memory.m) s.markLimited(); s.memory.m = m; s.branch(0, 2, 0); if (m === 2) s.equation(0, [], [[0, 1]], -1.5); else if (m === 3) s.equation(0, [], [[0, 1]], 0); else if (m === 1) s.equation(0, [[2, 0, 1]], [[0, -0.1]], -2); else s.equation(0, [[2, 1, 1]], [[0, -0.01]], p.v); s.conductance(0, 1, 5e-4); s.conductance(2, 1, 1e-6); },
-  currents(s) { const i = s.i(), q = 5e-4 * s.v(0, 1), r = 1e-6 * s.v(2, 1); return [q - i, -q - r, i + r]; },
+  mode(s, p) { const d = p.v < 0 ? -1 : 1, vin = d * s.v(0, 1), out = -d * s.i(), want = d * p.v; return out > 1.5 * (1 + 1e-9) || (s.memory.m === 2 && d * s.v(2, 1) < want - 0.05 && vin > want + 2) ? 2 : vin - 2 < want ? (vin < 2 ? 3 : 1) : 0; },
+  stamp(s, p) { const d = p.v < 0 ? -1 : 1, m = this.mode(s, p); if (m !== s.memory.m) s.markLimited(); s.memory.m = m; s.branch(0, 2, 0); if (m === 2) s.equation(0, [], [[0, 1]], -1.5 * d); else if (m === 3) s.equation(0, [], [[0, 1]], 0); else if (m === 1) s.equation(0, [[2, 0, 1]], [[0, -0.1]], -2 * d); else s.equation(0, [[2, 1, 1]], [[0, -0.01]], p.v); s.conductance(0, 1, this.idle(p)); s.conductance(2, 1, 1e-6); },
+  currents(s, p) { const i = s.i(), q = this.idle(p) * s.v(0, 1), r = 1e-6 * s.v(2, 1); return [q - i, -q - r, i + r]; },
 };

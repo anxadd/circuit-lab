@@ -48,6 +48,7 @@ function prepare(netlist, library) {
   const c = new Circuit(netlist, library);
   checkWiring(c, 'ac');
   const jumps = c.parts.filter((p) => p.def.sense).map((p) => p.id); if (jumps.length) throw new SolveError('switching', `${listNames(jumps)} ${jumps.length > 1 ? 'switch' : 'switches'} on and off, so there is no steady sine wave to work out. Use Time for this circuit.`, jumps);
+  const only = c.parts.filter((p) => !p.def.stampAC).map((p) => p.id); if (only.length) throw new SolveError('time-only', `${listNames(only)} can only be worked out over time, not as a steady sine wave. Use Time for this circuit.`, only);
   let op = null;
   if (c.nonlinear) { // nonlinear parts are linearised around their DC point
     op = operatingPoint(c);

@@ -27,6 +27,20 @@ import thermistor from './thermistor.js';
 import rtd from './platinum-sensor.js';
 import lm35 from './lm35.js';
 import strain from './strain-gauge.js';
+import njfet from './njfet.js';
+import pjfet from './pjfet.js';
+import scr from './scr.js';
+import triac from './triac.js';
+import diac from './diac.js';
+import ujt from './ujt.js';
+import lampFilament from './lamp-filament.js';
+import inductionMotor from './induction-motor.js';
+import synchronousMachine from './synchronous-machine.js';
+import capacitorMotor from './capacitor-motor.js';
+import dcMachine from './dc-machine.js';
+import stepperMotor from './stepper-motor.js';
+import lvdt from './lvdt.js';
+import thermocouple from './thermocouple.js';
 
 // Real chips, for circuits with volts and amps
 import ne555 from './chips/ne555.js';
@@ -44,6 +58,46 @@ import hc153 from './chips/hc153.js';
 import cd4511 from './chips/cd4511.js';
 import regulator from './chips/regulator.js';
 import relay from './chips/relay.js';
+import hc10 from './chips/hc10.js';
+import hc11 from './chips/hc11.js';
+import hc27 from './chips/hc27.js';
+import hc20 from './chips/hc20.js';
+import hc7266 from './chips/hc7266.js';
+import hc14 from './chips/hc14.js';
+import hc125 from './chips/hc125.js';
+import hc283 from './chips/hc283.js';
+import hc85 from './chips/hc85.js';
+import hc151 from './chips/hc151.js';
+import hc157 from './chips/hc157.js';
+import hc139 from './chips/hc139.js';
+import hc148 from './chips/hc148.js';
+import hc147 from './chips/hc147.js';
+import ls47 from './chips/ls47.js';
+import ls90 from './chips/ls90.js';
+import ls93 from './chips/ls93.js';
+import hc192 from './chips/hc192.js';
+import hc193 from './chips/hc193.js';
+import hc194 from './chips/hc194.js';
+import hc164 from './chips/hc164.js';
+import hc165 from './chips/hc165.js';
+import hc595 from './chips/hc595.js';
+import hc574 from './chips/hc574.js';
+import hc573 from './chips/hc573.js';
+import hc76 from './chips/hc76.js';
+import hc181 from './chips/hc181.js';
+import hc189 from './chips/hc189.js';
+import cd4017 from './chips/cd4017.js';
+import optocoupler from './chips/optocoupler.js';
+import comparator from './chips/comparator.js';
+import uln2003 from './chips/uln2003.js';
+import l293d from './chips/l293d.js';
+import adc0804 from './chips/adc0804.js';
+import dac0808 from './chips/dac0808.js';
+import ad620 from './chips/ad620.js';
+import acs712 from './chips/acs712.js';
+import lm35Chip from './chips/lm35-chip.js';
+import hallSensor from './chips/hall-sensor.js';
+import pressureSensor from './chips/pressure-sensor.js';
 
 // Logic parts
 import sw from './logic/switch-input.js';
@@ -66,6 +120,8 @@ import counter from './logic/counter.js';
 import mux from './logic/mux.js';
 import decoder from './logic/decoder.js';
 
-export const PARTS = [resistor, capacitor, inductor, transformer, transformerCT, voltageDC, voltageSignal, currentDC, currentSignal, ground, voltmeter, ammeter, scope, diode, zener, led, npn, pnp, nmos, pmos, opamp, motor, pot, thermistor, rtd, lm35, strain, ne555, hc00, hc02, hc04, hc08, hc32, hc86, hc74, hc112, hc161, hc138, hc153, cd4511, regulator, relay];
+export const PARTS = [resistor, capacitor, inductor, lampFilament, transformer, transformerCT, voltageDC, voltageSignal, currentDC, currentSignal, ground, voltmeter, ammeter, scope, diode, zener, led, npn, pnp, nmos, pmos, njfet, pjfet, scr, triac, diac, ujt, opamp, motor, inductionMotor, synchronousMachine, capacitorMotor, dcMachine, stepperMotor, pot, thermistor, rtd, thermocouple, lm35, strain, lvdt, ne555, hc00, hc02, hc04, hc08, hc32, hc86, hc74, hc112, hc161, hc138, hc153, cd4511,
+  hc10, hc11, hc27, hc20, hc7266, hc14, hc125, hc283, hc85, hc151, hc157, hc139, hc148, hc147, ls47, ls90, ls93, hc192, hc193, hc194, hc164, hc165, hc595, hc574, hc573, hc76, hc181, hc189, cd4017,
+  regulator, relay, optocoupler, comparator, uln2003, l293d, adc0804, dac0808, ad620, acs712, lm35Chip, hallSensor, pressureSensor];
 export const LOGIC_PARTS = [sw, clock, constant, lamp, sevenSegment, and, or, not, nand, nor, xor, xnor, dff, jk, tff, sr, counter, mux, decoder];
 export const LIBRARY = Object.fromEntries([...PARTS, ...LOGIC_PARTS].map((p) => [p.type, p]));

@@ -33,7 +33,7 @@ export class Runner {
     try { const done = this.sim.advance(want, budget, seen); this.pace += (done / dt - this.pace) * 0.08; if (!seen) this.look(); this.time = this.sim.time; } catch (e) { return this.fail(e); }
     for (const q of this.doc.items) {
       const def = this.parts[q.type]; if (!def.stress || q.broken) continue;
-      const s = def.stress(q, this.results), st = this.stateOf(q.id), over = s ? s.level - 1 : -1;
+      const st = this.stateOf(q.id), s = def.stress(q, this.results, st), over = s ? s.level - 1 : -1;
       st.level = s?.level || 0; st.heat = Math.max(0, (st.heat || 0) + (over > 0 ? Math.min(20, over) / s.slow : -0.5) * Math.min(dt, 0.1));
       if (st.heat >= 1) { st.heat = 0; this.onBreak(q, s.why, s.fuse ? 'fuse' : def.death || 'smoke'); return; }
     }

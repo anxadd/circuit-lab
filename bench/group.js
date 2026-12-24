@@ -23,7 +23,7 @@ export function moveGroup(d, parts, ids, dx, dz) {
   for (const q of n.items) {
     if (q.type === 'board') continue; const was = M.find(d, q.id); if (!set.has(q.id) && !rides(was)) continue;
     if (q.legs) { q.legs = was.legs.map((p) => shifted(d, n, p, dx, dz, moved, parts)); if (q.legs.includes(null)) return no; continue; }
-    q.x += dx; q.z += dz; if (q.tips) q.tips = was.tips.map((p) => (M.isHole(p) ? p : [p[0] + dx, p[1] + dz])); if (plugged(d, was, parts) !== plugged(n, q, parts) || (parts[q.type].plugs && M.boardAt(n, q.x, q.z) && !plugged(n, q, parts))) return no;
+    q.x += dx; q.z += dz; if (q.tips) q.tips = was.tips.map((p) => (!Array.isArray(p) ? p : [p[0] + dx, p[1] + dz])); if (plugged(d, was, parts) !== plugged(n, q, parts) || (parts[q.type].plugs && M.boardAt(n, q.x, q.z) && !plugged(n, q, parts))) return no;
   }
   for (const w of n.wires) if (set.has(w.id)) { const was = d.wires.find((v) => v.id === w.id); w.a = shifted(d, n, was.a, dx, dz, moved, parts); w.b = shifted(d, n, was.b, dx, dz, moved, parts); if (w.a === null || w.b === null) return no; }
   const why = clash(n, parts); return why ? { error: why } : { doc: n };

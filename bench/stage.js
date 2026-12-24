@@ -70,7 +70,7 @@ export class Stage {
     this.pick2(picked, (group || []).filter((id) => this.views.has(id))); this.r.shadowMap.needsUpdate = true; this.dirty = true;
   }
   // Settings that change how a part looks, not just what its screen says
-  shape(def, p) { return def.bendy || def.type === 'transistor' || def.type === 'battery' ? p : 0; }
+  shape(def, p) { return def.redraw ? def.redraw(p) : def.bendy || def.type === 'battery' || (def.plugs && !def.live) ? p : 0; }
   drop(id) { const v = this.views.get(id); v.g.removeFromParent(); free(v.g); for (const l of v.leads || []) { l.g.removeFromParent(); free(l.g); } this.views.delete(id); }
   way(doc, p) { if (M.isPin(p)) { const q = M.find(doc, p.split(':')[0]), d = POST_WAY[q.type]; if (d) return V(d).applyAxisAngle(UP, (-(q.rot || 0) * Math.PI) / 2); } return UP; }
   curve(a, b, da, db, slack = 0.42) {
@@ -177,7 +177,7 @@ export class Stage {
   }
   aimed(runner) { // what the gauges read: the selected part or wire, or else the supply
     const doc = this.doc, R = runner.results, w = doc.wires.find((q) => q.id === this.picked), what = (q) => this.parts[q.type].name; if (w) return { id: w.id, what: 'Wire', v: runner.volts(w.a) || 0, i: runner.wires()[w.id] || 0, w: 0 };
-    const q = doc.items.find((x) => x.id === this.picked && x.type !== 'board') || doc.items.find((x) => ['supply', 'battery', 'generator'].includes(x.type)); if (!q) return { id: 'Ready', what: 'Nothing powered yet', v: 0, i: 0 }; return { id: q.id, what: what(q), ...powerOf(q, this.parts[q.type], R, (k) => runner.volts(`${q.id}:${k}`)) };
+    const q = doc.items.find((x) => x.id === this.picked && x.type !== 'board') || doc.items.find((x) => ['supply', 'battery', 'generator', 'mains', 'threephase', 'trainer', 'solar'].includes(x.type)); if (!q) return { id: 'Ready', what: 'Nothing powered yet', v: 0, i: 0 }; const steady = this.parts[q.type].gauge?.(q, runner.stateOf(q.id)); if (steady) return { id: q.id, what: what(q), ...steady }; return { id: q.id, what: what(q), ...powerOf(q, this.parts[q.type], R, (k) => runner.volts(`${q.id}:${k}`)) };
   }
   gauge(px, py) { this.aim(px, py); return this.ray.intersectObjects(this.room.dials.map((d) => d.q), false)[0]?.object.userData.gauge || null; }
   stripHoles({ b, h }) { return holes(b.size).filter((q) => q.strip === h.strip).map((q) => M.where(this.doc, `${b.id}/${q.name}`, this.parts)); }

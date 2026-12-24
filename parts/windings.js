@@ -5,9 +5,10 @@
 import * as C from '../engine/complex.js';
 
 // windings: [[pin, pin], ...]; sizes(params): [{l, r}] for each winding
-export function windings(pairs, sizes, pinCount) {
+//   link(params, j, k)  how strongly two windings are coupled; the same for all if left out
+export function windings(pairs, sizes, pinCount, link = (p) => p.k) {
   const n = pairs.length;
-  const mutual = (p) => { const w = sizes(p); return w.map((a, j) => w.map((b, k) => (j === k ? a.l : p.k * Math.sqrt(a.l * b.l)))); };
+  const mutual = (p) => { const w = sizes(p); return w.map((a, j) => w.map((b, k) => (j === k ? a.l : link(p, j, k) * Math.sqrt(a.l * b.l)))); };
   const pins = (amps, add, neg) => { const out = Array(pinCount).fill(null); const put = (k, v) => { out[k] = out[k] == null ? v : add(out[k], v); }; pairs.forEach(([a, b], j) => { put(a, amps[j]); put(b, neg(amps[j])); }); return out; };
   const flux = (s, p, j) => mutual(p)[j].reduce((t, l, k) => t + l * s.i(k), 0);
   return {

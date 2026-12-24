@@ -1,0 +1,34 @@
+// The lab motors and generators. The electrical side is in parts/ac-machine.js
+// and parts/dc-machine.js; this is what they look like and what the card shows.
+import { motorBody } from './shapes.js';
+import { rms, watts } from './transformer.js';
+import { format } from '../../parts/units.js';
+
+const drive = { key: 'drive', label: 'Shaft', choices: [['0', 'Turns a load'], ['1', 'Driven at a set speed']], default: '0' }, load = (def, max, step) => ({ key: 'load', label: 'Load on the shaft', unit: 'N·m', default: def, min: 0, max, slide: true, step, when: (p) => p.drive !== '1' }), rpm = { key: 'rpm', label: 'Driven at', unit: 'rpm', default: 1500, min: 0, max: 3000, slide: true, step: 10, when: (p) => p.drive === '1' };
+const all = (n, at) => Array.from({ length: n }, (_, k) => at(k));
+function lab({ body, currents, top, ...o }) {
+  const b = motorBody(body);
+  return { group: 'Motors', foot: b.foot, pins: b.pins, post: b.post, build: b.build, ...o,
+    circuit: (q, n, st) => (st.broken ? [] : [{ id: q.id, type: o.model, params: o.settings ? o.settings(q.params) : q.params, nodes: all(body.names.length, n) }]),
+    live(g, r, q, dt) { b.turn(g, r[q.id]?.extra?.[0] || 0, dt); },
+    sample(m, r, q, dt, now, st) { const x = r[q.id]; if (!x) return; watts(st, x, dt); rms((st.avg ||= {}), { ...Object.fromEntries(currents.map(([name, k]) => [name, x.pinI[k]])), v: x.pinV[0] - x.pinV[1] }, dt); const e = (st.mean ||= { t: 0, n: 0, q: 0 }); e.t += dt; e.n += x.extra[0] * dt; e.q += x.extra[1] * dt; if (e.t >= 0.2) { e.rpm = e.n / e.t; e.torque = e.q / e.t; e.t = e.n = e.q = 0; } },
+    stress(q, r, st) { if (!r[q.id] || !st?.avg) return null; let worst = { level: 0, slow: 12 }; for (const [name, , max] of currents) { const i = st.avg[name] || 0, l = i / (typeof max === 'function' ? max(q.params) : max) / 1.5; if (l > worst.level) worst = { level: l, slow: 12, why: `its ${name} current stayed at ${format(i, 'A', 3)}, far over what it’s built for. ${top || 'It may be overloaded or stalled'}` }; } return worst; },
+    gauge: (q, st) => (st.avg?.v == null ? null : { v: st.avg.v, i: st.avg[currents[0][0]], w: st.power?.w || 0 }),
+    readout(q, r, st) { const x = r[q.id], m = st.mean; return !x ? [] : [['Speed', m?.rpm == null ? 'measuring' : `${m.rpm.toFixed(0)} rpm`], ['Torque', m?.torque == null ? 'measuring' : format(m.torque, 'N·m', 3)], ['Across the first winding', st.avg?.v ?? null, 'V'], ['Electrical power', st.power?.w ?? null, 'W'], ...currents.map(([name]) => [`${name[0].toUpperCase()}${name.slice(1)} current`, st.avg?.[name] ?? null, 'A']), ...(o.more?.(q, st) || [])]; } };
+}
+const U3 = ['U1', 'V1', 'W1', 'U2', 'V2', 'W2'], order = (q, n) => [0, 3, 1, 4, 2, 5].map(n);
+export const induction = lab({ type: 'induction', model: 'induction-motor', name: 'Three-phase motor', prefix: 'M', about: 'Induction motor, 1.1 kW, star or delta', params: [drive, load(2, 25, 0.1), rpm], label: (p) => (p.drive === '1' ? `${p.rpm} rpm` : `${p.load} N·m`), currents: [['U', 0, 2.9]], top: 'It’s made for 230 V on each winding: star on 400 V, delta on 230 V',
+  body: { len: 20, r: 5.6, colour: '#2B5F8A', names: U3, rows: 2, title: () => ['Three-phase motor', '1.1 kW  4 poles  50 Hz', 'Y 400 V 2.6 A   Δ 230 V 4.5 A'] }, more: (q, st) => (st.mean?.rpm == null ? [] : [['Slip at 50 Hz', `${(((1500 - Math.abs(st.mean.rpm)) / 1500) * 100).toFixed(1)}%`]]) });
+induction.circuit = (q, n, st) => (st.broken ? [] : [{ id: q.id, type: 'induction-motor', params: q.params, nodes: order(q, n) }]);
+export const synchronous = lab({ type: 'synchronous', model: 'synchronous-machine', name: 'Alternator', prefix: 'G', about: 'Three-phase generator or synchronous motor', params: [{ ...drive, default: '1' }, load(2, 20, 0.1), rpm], label: (p) => (p.drive === '1' ? `${p.rpm} rpm` : `${p.load} N·m`), currents: [['U', 0, 2.9], ['field', 6, 1.2]], top: 'The field is made for 24 V DC',
+  body: { len: 21, r: 6, colour: '#3F6B4C', names: ['U1', 'V1', 'W1', 'F1', 'U2', 'V2', 'W2', 'F2'], rows: 2, title: () => ['Synchronous machine', '1.1 kVA  4 poles', 'Y 400 V   Field 24 V DC 1 A'] } });
+synchronous.circuit = (q, n, st) => (st.broken ? [] : [{ id: q.id, type: 'synchronous-machine', params: q.params, nodes: [0, 4, 1, 5, 2, 6, 3, 7].map(n) }]);
+export const single = lab({ type: 'singlephase', model: 'capacitor-motor', name: 'Single-phase motor', prefix: 'M', about: 'Needs a capacitor to start', params: [drive, load(0.5, 5, 0.05), rpm], label: (p) => `${p.load} N·m`, currents: [['main', 0, 3.5], ['starting', 2, 3]], top: 'With no capacitor on its starting winding it only hums',
+  body: { len: 17, r: 4.8, colour: '#5A5E66', names: ['M1', 'M2', 'S1', 'S2'], title: () => ['Single-phase motor', '230 V  50 Hz  4 poles', 'Capacitor 20 µF on S'] } });
+export const dcMachine = lab({ type: 'dcmachine', model: 'dc-machine', name: 'DC machine', prefix: 'M', about: 'Shunt, series or separate; motor or generator', params: [{ key: 'field', label: 'Field winding', choices: [['shunt', 'Thin wire: shunt or separate'], ['series', 'Thick wire: series']], default: 'shunt' }, drive, load(0.1, 1, 0.01), rpm], label: (p) => (p.drive === '1' ? `${p.rpm} rpm` : `${p.load} N·m`), redraw: (p) => p.field, currents: [['armature', 0, 3.5], ['field', 2, (p) => (p.field === 'series' ? 3.5 : 0.7)]], top: 'A motor that can’t turn draws far more than a running one',
+  body: { len: 16, r: 4.4, colour: '#8A3B2B', names: ['A1', 'A2', 'F1', 'F2'], title: (p) => ['DC machine', '24 V  60 W  1500 rpm', `${p.field === 'series' ? 'Series' : 'Shunt'} field`] } });
+export const stepper = lab({ type: 'stepper', model: 'stepper-motor', name: 'Stepper motor', prefix: 'M', about: '1.8° a step, six wires, 12 V', params: [{ ...load(0, 0.4, 0.01), when: undefined }], label: () => '1.8°', currents: [['A', 0, 0.6], ['B', 3, 0.6]], body: { len: 9, r: 4.4, colour: '#26272A', names: ['A', 'A mid', 'A′', 'B', 'B mid', 'B′'], title: () => ['Stepper motor', '12 V  0.4 A', '200 steps'] } });
+stepper.gauge = undefined;
+stepper.live = function live(g, r, q) { const a = r[q.id]?.extra?.[0]; if (a != null) g.userData.rot.rotation.x = (-a * Math.PI) / 180; g.userData.busy = Math.abs(r[q.id]?.extra?.[1] || 0) > 0.5; };
+stepper.sample = function sample(m, r, q, dt, now, st) { const x = r[q.id]; if (!x) return; rms((st.avg ||= {}), { A: x.pinI[0] - x.pinI[2], B: x.pinI[3] - x.pinI[5] }, dt); if (st.last != null) { let d = x.extra[0] - st.last; d -= 360 * Math.round(d / 360); st.turned = (st.turned || 0) + d; } st.last = x.extra[0]; };
+stepper.readout = (q, r, st) => (r[q.id] ? [['Angle', `${r[q.id].extra[0].toFixed(1)}°`], ['Turned so far', `${((st.turned || 0) / 1.8).toFixed(0)} steps`], ['A current', r[q.id].pinI[0] - r[q.id].pinI[2], 'A'], ['B current', r[q.id].pinI[3] - r[q.id].pinI[5], 'A']] : []);

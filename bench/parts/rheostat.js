@@ -1,0 +1,13 @@
+// Wire-wound rheostat: a big variable resistor for loads and motor fields
+import { box, cyl, metal, plastic, tube, T } from '../kit.js';
+import { format } from '../../parts/units.js';
+
+const X = [-9, 9, 9];
+export default {
+  type: 'rheostat', foot: [23, 9], name: 'Rheostat', prefix: 'RH', group: 'AC and three-phase', about: 'Big variable resistor for loads, 300 W', params: [{ key: 'pos', label: 'Slider at', unit: '%', default: 50, min: 0, max: 100, slide: true }, { key: 'r', label: 'Resistance', unit: 'Ω', default: 100, positive: true, min: 1, max: 5000, quick: [10, 50, 100, 500, 1000] }], label: (p) => `${format((p.r * p.pos) / 100, 'Ω', 3)} of ${format(p.r, 'Ω')}`,
+  pins: () => [{ x: -9, z: 6, name: 'end 1' }, { x: 9, z: 6, name: 'end 2' }, { x: 9, z: -6, name: 'slider' }], post: (k) => [X[k], k === 2 ? 8.6 : 3, k === 2 ? 0 : 3.2],
+  circuit: (q, n, st) => (st.broken ? [] : [{ id: q.id, type: 'potentiometer', params: { r: q.params.r, pos: Math.max(0.05, Math.min(99.95, q.params.pos)) }, nodes: [n(0), n(1), n(2)] }]),
+  build(q) { const g = new T.Group(), c = cyl(2.5, 2.5, 17, plastic(q.broken ? '#2A211B' : '#6B5140', 0.75), 0, 4.2, 0, 40); c.rotation.z = Math.PI / 2; g.add(c); const m = new T.InstancedMesh(new T.TorusGeometry(2.55, 0.1, 6, 36), metal('#8C7358', 0.4), 56), x = new T.Matrix4(); for (let k = 0; k < 56; k++) { x.makeRotationY(Math.PI / 2); x.setPosition(-7.7 + k * 0.28, 4.2, 0); m.setMatrixAt(k, x); } m.raycast = () => {}; g.add(m); for (const s of [-9.2, 9.2]) g.add(box(0.8, 9, 6.4, 0.2, plastic('#26272A', 0.5), s, 4.5, 0)); const bar = cyl(0.35, 0.35, 18.4, metal('#C9CED6', 0.25), 0, 7.9, 0); bar.rotation.z = Math.PI / 2; g.add(bar); for (const [k, s] of [[0, -9], [1, 9]]) g.add(cyl(0.45, 0.45, 1.4, metal('#D9B457', 0.25), s, 2.6, 3.4)); g.add(cyl(0.45, 0.45, 1.2, metal('#D9B457', 0.25), 9, 8.2, 0)); const k = new T.Group(); k.add(box(1.8, 1.7, 2.2, 0.2, plastic('#1B1B1C', 0.5), 0, 7.9, 0), cyl(0.9, 0.9, 1.4, plastic('#C8291F', 0.4), 0, 9.3, 0)); k.traverse((o) => { o.userData.control = { drag: 'pos', per: 0.5 }; }); g.add(k); g.userData.k = k; k.position.x = -7.2 + (q.params.pos / 100) * 14.4; return g; },
+  live(g, r, q) { g.userData.k.position.x = -7.2 + (q.params.pos / 100) * 14.4; }, stress: (q, r) => (r[q.id] ? { level: Math.abs(r[q.id].power) / 600, slow: 4, why: `it had to burn ${format(Math.abs(r[q.id].power), 'W', 3)}, and it manages 300 W on average` } : null),
+  readout: (q, r) => (r[q.id] ? [['End 1 to slider', q.params.r * Math.max(0.0005, q.params.pos / 100), 'Ω'], ['Slider to end 1', r[q.id].pinV[2] - r[q.id].pinV[0], 'V'], ['Slider current', r[q.id].pinI[2], 'A']] : []),
+};

@@ -14,7 +14,7 @@ The oscilloscope has cursors, measurements, single capture, FFT, XY and maths.
 
 **The blueprint** (`blueprint.html`) is a drawing editor for schematics, graphs and lab reports. It has two kinds of sheet:
 
-- **Circuits**: passive parts, transformers, sources, meters, diodes, Zeners, LEDs, transistors, MOSFETs, op-amps, a DC motor, sensors, and real chips: 74HC logic, CD4511, 555, 78xx regulators and a relay. Modes are DC, Time, Phasor, Sweep (frequency) and Vary (any setting, for curves).
+- **Circuits**: passive parts, transformers, sources, meters, diodes, Zeners, LEDs, transistors, MOSFETs, op-amps, JFETs, SCR, TRIAC, DIAC and UJT, sensors and transducers, DC, induction, synchronous, single-phase and stepper motors, and real chips: 74HC and 74LS logic, 555, ADC, DAC, comparators, regulators, motor drivers and a relay. Modes are DC, Time, Phasor, Sweep (frequency) and Vary (any setting, for curves).
 - **Logic**: gates, flip-flops, counter, multiplexer, 7-segment decoder and display. It runs live with a timing diagram, and makes truth tables.
 
 Both export CSV and PNG. Circuits also export a lab report as a Word file: experiment number and name, circuit diagram with caption, resistor values, and a table of meter readings for the supply voltages you type. The readings can be worked out, taken from the bench, or typed in from your own lab, with calculated values and percentage error if you want them.
@@ -89,6 +89,11 @@ A bench part goes in `bench/parts/`. It has `pins` (or `bendy` legs), `circuit()
 
 - Bench chips: a floating input reads low, where a real one would pick up noise. All chips share one switching delay, and flip-flops start at 0.
 - Phasor and Sweep refuse circuits with chips that switch. DC refuses ones that never settle, such as a 555 timer; Time shows those.
+- Machines (`parts/ac-machine.js`, `parts/dc-machine.js`) use the standard two-axis equations. The iron of the AC ones doesn't saturate and has no loss, and heating isn't modelled. A brake load fades out below about one turn a minute instead of holding the shaft still.
+- SCR, TRIAC, DIAC and UJT are on or off with a fixed drop. Turn-on delay and false triggering by a fast-rising voltage are left out.
+- JFET values, UJT values and leg orders are typical ones. Check the datasheet of the part you're holding, because makers differ.
+- ADC0804: its clock is taken as running, and reading takes one conversion time. RAM starts at zero, where a real one starts random.
+- Not on the bench: microcontrollers, radio and fibre-optic parts, and high-voltage switchgear.
 - Real-world parts covers value tolerance and meter error only. Diodes, transistors, chips, contact resistance and temperature drift stay ideal, and the tolerances are typical ones, not measured.
 - The Word report has been opened in LibreOffice and checked strictly against the file format, not in Word itself.
 - The relay's coil has no inductance, so it makes no spike when switched off.

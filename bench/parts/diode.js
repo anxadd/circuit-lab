@@ -3,7 +3,7 @@ import { format } from '../../parts/units.js';
 
 export default {
   type: 'diode', name: 'Diode', prefix: 'D', group: 'Semiconductors', about: 'One way only; the band is the − end', bendy: true, span: 4, ends: ['anode', 'cathode (band)'],
-  params: [{ key: 'model', label: 'Type', choices: [['1N4007', '1N4007, 1 A'], ['1N4148', '1N4148, 200 mA']], default: '1N4007' }],
+  params: [{ key: 'model', label: 'Type', choices: [['1N4007', '1N4007, 1 A'], ['1N4148', '1N4148, 200 mA'], ['1N5819', '1N5819 Schottky, 1 A, small drop']], default: '1N4007' }],
   label: (p) => p.model,
   circuit: (q, n, st) => (st.broken ? [] : [{ id: q.id, type: 'diode', params: { model: q.params.model }, nodes: [n(0), n(1)] }]),
   build(q, feet) {

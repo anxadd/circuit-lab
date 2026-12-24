@@ -42,9 +42,78 @@ import hc161 from './chips/hc161.js';
 import hc138 from './chips/hc138.js';
 import hc153 from './chips/hc153.js';
 import cd4511 from './chips/cd4511.js';
+import jfet from './jfet.js';
+import scr from './scr.js';
+import triac from './triac.js';
+import diac from './diac.js';
+import ujt from './ujt.js';
+import bridge from './bridge.js';
+import opto from './optocoupler.js';
+import photodiode from './photodiode.js';
+import solar from './solar-panel.js';
+import loadcell from './load-cell.js';
+import rtd from './platinum-probe.js';
+import thermocouple from './thermocouple.js';
+import transformer from './transformer.js';
+import mains from './mains.js';
+import threephase from './three-phase.js';
+import wattmeter from './wattmeter.js';
+import filmcap from './capacitor-film.js';
+import rheostat from './rheostat.js';
+import lamp from './lamp.js';
+import lvdt from './lvdt.js';
+import dipswitch from './dip-switch.js';
+import ledbar from './led-bar.js';
+import trainer from './trainer.js';
+import probe from './logic-probe.js';
+import lcr from './lcr-meter.js';
+import { lm35, hallSensor, pressureSensor, currentSensor } from './sensors.js';
+import { induction, synchronous, single, dcMachine, stepper } from './machines.js';
+import lm324 from './chips/lm324.js';
+import lm393 from './chips/lm393.js';
+import hc10 from './chips/hc10.js';
+import hc11 from './chips/hc11.js';
+import hc27 from './chips/hc27.js';
+import hc20 from './chips/hc20.js';
+import hc7266 from './chips/hc7266.js';
+import hc14 from './chips/hc14.js';
+import hc125 from './chips/hc125.js';
+import hc283 from './chips/hc283.js';
+import hc85 from './chips/hc85.js';
+import hc151 from './chips/hc151.js';
+import hc157 from './chips/hc157.js';
+import hc139 from './chips/hc139.js';
+import hc148 from './chips/hc148.js';
+import hc147 from './chips/hc147.js';
+import ls47 from './chips/ls47.js';
+import ls90 from './chips/ls90.js';
+import ls93 from './chips/ls93.js';
+import hc192 from './chips/hc192.js';
+import hc193 from './chips/hc193.js';
+import hc194 from './chips/hc194.js';
+import hc164 from './chips/hc164.js';
+import hc165 from './chips/hc165.js';
+import hc595 from './chips/hc595.js';
+import hc574 from './chips/hc574.js';
+import hc573 from './chips/hc573.js';
+import hc76 from './chips/hc76.js';
+import hc181 from './chips/hc181.js';
+import hc189 from './chips/hc189.js';
+import cd4017 from './chips/cd4017.js';
+import adc0804 from './chips/adc0804.js';
+import dac0808 from './chips/dac0808.js';
+import ad620 from './chips/ad620.js';
+import uln2003 from './chips/uln2003.js';
+import l293d from './chips/l293d.js';
 import { SIZES } from '../board.js';
 
 const board = { type: 'board', name: 'Breadboard', prefix: 'BB', group: 'Power', about: '400 or 830 holes', params: [], label: (p, q) => SIZES[q?.size || 'half'].name };
-export const LIST = [resistor, led, ceramic, electrolytic, inductor, supply, battery, board, fuse, regulator, multimeter, panel, scope, generator, pot, button, slide, ldr, ntc, motor, buzzer, rgb, digit, relay, diode, zener, transistor, mosfet,
-  ne555, lm741, lm358, hc00, hc02, hc04, hc08, hc32, hc86, hc74, hc112, hc161, hc138, hc153, cd4511];
+export const LIST = [resistor, led, ceramic, electrolytic, inductor, supply, battery, board, fuse, regulator, solar,
+  multimeter, panel, scope, generator, trainer, wattmeter, lcr, probe, pot, button, slide, dipswitch, ldr, ntc,
+  lamp, motor, buzzer, rgb, ledbar, digit, relay, diode, zener, bridge, transistor, mosfet, jfet, opto, scr, triac, diac, ujt,
+  mains, threephase, transformer, rheostat, filmcap, induction, synchronous, single, dcMachine, stepper,
+  lm35, rtd, thermocouple, loadcell, lvdt, hallSensor, pressureSensor, currentSensor, photodiode,
+  ne555, lm741, lm358, lm324, lm393, ad620, hc00, hc02, hc04, hc08, hc32, hc86, hc7266, hc10, hc11, hc20, hc27, hc14, hc125,
+  hc74, hc112, hc76, hc573, hc574, hc161, hc192, hc193, ls90, ls93, cd4017, hc164, hc165, hc194, hc595,
+  hc138, hc139, hc147, hc148, hc151, hc153, hc157, hc283, hc85, hc181, hc189, cd4511, ls47, adc0804, dac0808, uln2003, l293d];
 export const PARTS = Object.fromEntries(LIST.map((p) => [p.type, p]));

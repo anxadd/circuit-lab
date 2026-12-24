@@ -1,6 +1,6 @@
 // Builds and solves the real-valued matrix (DC and each instant of a time run),
 // with a Newton loop for nonlinear parts, then checks the answer.
-import { factorReal, substitute } from './matrix.js';
+import { factorReal, substitute, workspace } from './matrix.js';
 import { SolveError, listNames } from './errors.js';
 import { isNonlinear } from './circuit.js';
 
@@ -24,8 +24,9 @@ export class Stamper {
 
   clear() {
     const n = this.c.size;
-    this.A = Array.from({ length: n }, () => new Float64Array(n));
-    this.b = new Float64Array(n);
+    // The same memory is used every time: a bench is solved thousands of times a second
+    if (this.A?.length === n) for (const r of this.A) r.fill(0); else { this.A = Array.from({ length: n }, () => new Float64Array(n)); this.room = null; }
+    if (this.b?.length === n) this.b.fill(0); else this.b = new Float64Array(n);
     this.limited = false;
   }
 
@@ -91,15 +92,17 @@ function newton(s, tries = MAX_ITER) {
     // A linear circuit's matrix only changes when the step size does.
     let lu = !c.nonlinear && s.luAlpha === s.alpha && s.luMode === s.mode ? s.lu : null;
     if (!lu) {
-      lu = factorReal(s.A);
+      lu = factorReal(s.A, s.room ||= workspace(c.size));
       if (!lu.rows) throw singular(c, lu.singular);
       s.lu = lu; s.luAlpha = s.alpha; s.luMode = s.mode;
     }
     const r = { x: substitute(lu, s.b) };
     for (const v of r.x) if (!Number.isFinite(v)) throw new SolveError('overflow', 'The numbers in this circuit are too far apart to solve. Check for a very large or very small value.');
-    let done = !s.limited;
+    // Stiff circuits can leave a wobble the size of rounding error that never
+    // dies out. After a fair try, allow it: verify() still has the last word.
+    const ease = it < 10 ? 1 : 1000; let done = !s.limited;
     for (let i = 0; i < r.x.length && done; i++) {
-      const tol = 1e-9 * Math.max(Math.abs(r.x[i]), Math.abs(s.x[i])) + (i < c.nodeCount ? 1e-9 : 1e-12);
+      const tol = ease * (1e-9 * Math.max(Math.abs(r.x[i]), Math.abs(s.x[i])) + (i < c.nodeCount ? 1e-9 : 1e-12));
       if (Math.abs(r.x[i] - s.x[i]) > tol) done = false;
     }
     s.x = r.x;

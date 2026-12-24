@@ -8,16 +8,17 @@ const NOISE = 1e-12;
 
 // Splits the work in two so one factorisation can serve several right-hand
 // sides. Returns {rows, order, scale} or {singular: column}. A is not changed.
-export function factorReal(A) {
-  const n = A.length, scale = new Float64Array(n), order = A.map((_, i) => i);
-  const L = new Array(n), M = new Array(n);
+// `room` is memory to reuse; the answer lives in it until the next call.
+export const workspace = (n) => ({ scale: new Float64Array(n), order: new Array(n), L: Array.from({ length: n }, () => new Float64Array(n)), M: Array.from({ length: n }, () => new Float64Array(n)) });
+export function factorReal(A, room = workspace(A.length)) {
+  const n = A.length, { scale, order, L, M } = room; for (let i = 0; i < n; i++) order[i] = i;
   for (let i = 0; i < n; i++) {
-    let s = 0;
-    for (let j = 0; j < n; j++) s = Math.max(s, Math.abs(A[i][j]));
+    let s = 0; const row = A[i];
+    for (let j = 0; j < n; j++) { const q = Math.abs(row[j]); if (q > s || q !== q) s = q; }
     if (s === 0) return { singular: i };
     scale[i] = s;
-    const r = (L[i] = new Float64Array(n)), m = (M[i] = new Float64Array(n));
-    for (let j = 0; j < n; j++) { r[j] = A[i][j] / s; m[j] = Math.abs(r[j]); }
+    const r = L[i], m = M[i], a = A[i];
+    for (let j = 0; j < n; j++) { r[j] = a[j] / s; m[j] = Math.abs(r[j]); }
   }
   for (let k = 0; k < n; k++) {
     let p = -1, best = 0;
@@ -26,7 +27,7 @@ export function factorReal(A) {
       if (v > NOISE * M[i][k] && v > best) { best = v; p = i; }
     }
     if (p < 0) return { singular: k };
-    if (p !== k) for (const x of [L, M, order]) [x[p], x[k]] = [x[k], x[p]];
+    if (p !== k) { let t = L[p]; L[p] = L[k]; L[k] = t; t = M[p]; M[p] = M[k]; M[k] = t; t = order[p]; order[p] = order[k]; order[k] = t; }
     const Lk = L[k], Mk = M[k];
     for (let i = k + 1; i < n; i++) {
       const Li = L[i];

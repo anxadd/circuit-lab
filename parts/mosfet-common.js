@@ -15,7 +15,7 @@ function square(p, vgs, vds) {
 }
 // Channel current from drain to source with its slopes. The channel works both
 // ways round, so for negative Vds swap the two ends.
-function channel(p, vgs, vds) {
+export function channel(p, vgs, vds) {
   if (vds >= 0) return square(p, vgs, vds);
   const r = square(p, vgs - vds, -vds);
   return { i: -r.i, gm: -r.gm, gds: r.gm + r.gds };
@@ -24,7 +24,7 @@ function model(p, vgs, vds, gmin) {
   const ch = channel(p, vgs, vds), d = junction(-vds, IS, VT, gmin);
   return { i: ch.i - d.i, gm: ch.gm, gds: ch.gds + d.g };
 }
-function slow(s, v, old) { // don't let one Newton step jump too far
+export function slow(s, v, old) { // don't let one Newton step jump too far
   const most = Math.max(2, Math.abs(old));
   if (Math.abs(v - old) <= most) return v;
   s.markLimited();

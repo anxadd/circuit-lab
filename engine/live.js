@@ -89,6 +89,8 @@ export class LiveSim {
       bits = this.senses(); const fine = (this.fine = Math.max(2e-9, 1e-4 * Math.min(0.5, this.time - this.lastEvent)));
       if (bits.some((b, k) => b.some((q, j) => q !== this.gates[k].logic.bits?.[j]))) { if (h > fine * 1.01) { s.x = back; this.wall = this.time + h; this.h = h; return false; } this.lastEvent = s.t; this.wall = 0; } else bits = null;
     }
+    // A shaft angle goes round and round. Keep it small, so it stays exact.
+    for (const p of this.c.parts) if (p.def.angle != null) x1[p.state + p.def.angle] %= 2 * Math.PI;
     this.time = s.t; this.x = x1; this.f = f1;
     if (bits) { this.look(bits); this.plan(); }
     let live = false;

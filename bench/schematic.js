@@ -12,18 +12,32 @@ import * as M from './model.js';
 
 const wave = (p) => ({ wave: p.wave, amp: p.amp, freq: p.freq, phase: 0, offset: p.offset, duty: p.duty });
 const two = (type, params, a = 0, b = 1) => (q) => [{ type, params: params(q.params, q), pins: [a, b] }];
+// A part whose drawing is the same single model the bench runs
+const same1 = (q, x) => { const def = LIBRARY[x[0].type]; return [{ type: x[0].type, params: Object.fromEntries((def.params || []).map((s) => [s.key, x[0].params[s.key] ?? s.default])), pins: x[0].nodes }]; };
+const each = (keep = () => true) => (q, x) => x.filter(keep).map((e) => ({ type: e.type, params: e.params, pins: e.nodes, tail: e.id === q.id ? '' : e.id.slice(q.id.length + 1).toUpperCase() }));
+const sine = (p, phase = 0) => ({ wave: 'sine', amp: p.amp, freq: p.freq, phase, offset: 0, duty: 50 }), dc = (v, a, b, more) => ({ type: 'voltage-dc', params: { v }, pins: [a, b], ...more }), K8 = [0, 1, 2, 3, 4, 5, 6, 7];
 const whole = (n) => (q, x) => [{ type: x[0].type, params: {}, pins: Array.from({ length: n }, (_, k) => k) }];
 // What each bench part is on paper: [{ type, params, pins }]. `null` leaves it out.
 const PAPER = {
   resistor: two('resistor', (p) => ({ r: p.r })), ceramic: two('capacitor', (p) => ({ c: p.c, v0: 0 })), electrolytic: two('capacitor', (p) => ({ c: p.c, v0: 0 })), inductor: two('inductor', (p) => ({ l: p.l, i0: 0 })),
   diode: two('diode', (p) => ({ model: p.model })), zener: two('zener', (p) => ({ vz: p.vz, iz: 0.005 })), led: two('led', (p) => ({ colour: p.colour })), motor: (q, x) => [{ type: 'dc-motor', params: x[0].params, pins: [0, 1] }],
   battery: two('voltage-dc', (p) => ({ v: p.v })), supply: (q) => (q.params.on === '1' ? [{ type: 'voltage-dc', params: { v: q.params.v }, pins: [0, 1] }] : []), generator: (q) => (q.params.on === '1' ? [{ type: 'voltage-signal', params: wave(q.params), pins: [0, 1] }] : []),
-  panel: (q) => [{ type: q.params.kind === 'ma' ? 'ammeter' : 'voltmeter', params: {}, pins: [0, 1] }], multimeter: (q) => (q.params.mode === 'ma' ? [{ type: 'ammeter', params: {}, pins: [0, 1] }] : q.params.mode[0] === 'v' ? [{ type: 'voltmeter', params: {}, pins: [0, 1] }] : []),
+  panel: (q) => [{ type: q.params.kind === 'ma' ? 'ammeter' : 'voltmeter', params: {}, pins: [0, 1] }], multimeter: (q) => (q.params.mode.startsWith('ma') ? [{ type: 'ammeter', params: {}, pins: [0, 1] }] : q.params.mode[0] === 'v' ? [{ type: 'voltmeter', params: {}, pins: [0, 1] }] : []),
   transistor: (q, x) => [{ type: x[0].type, params: x[0].params, pins: x[0].nodes }], mosfet: (q, x) => [{ type: 'nmos', params: x[0].params, pins: x[0].nodes }], pot: (q) => [{ type: 'potentiometer', params: { r: q.params.r, pos: q.params.pos }, pins: [0, 2, 1] }],
   ldr: (q, x) => [{ type: 'resistor', params: x[0].params, pins: [0, 1] }], ntc: (q, x) => [{ type: 'resistor', params: x[0].params, pins: [0, 1] }], buzzer: () => [{ type: 'resistor', params: { r: 200 }, pins: [0, 1] }],
   rgb: (q, x) => x.map((e) => ({ type: 'led', params: e.params, pins: e.nodes, tail: e.id.split('.')[1][0].toUpperCase() })), digit: (q, x) => x.filter((e) => e.type === 'led').map((e) => ({ type: 'led', params: e.params, pins: e.nodes, tail: e.id.split('.')[1] })),
   lm741: (q, x, r) => op(q, r, 2, 2, 2e5, 1e6, [2, 1, 5], ''), lm358: (q, x, r) => [...op(q, r, 1.5, 0.02, 1e5, 7e5, [2, 1, 0], 'A'), ...op(q, r, 1.5, 0.02, 1e5, 7e5, [4, 5, 6], 'B')], scope: null, board: null,
-  ne555: whole(8), relay: whole(5), regulator: (q) => [{ type: 'bench-regulator', params: { v: q.params.v }, pins: [0, 1, 2] }],
+  ne555: whole(8), relay: whole(5), regulator: same1, lm324: (q, x, r) => [[2, 1, 0], [4, 5, 6], [9, 8, 7], [11, 12, 13]].flatMap((p, k) => op(q, r, 1.5, 0.02, 1e5, 7e5, p, 'ABCD'[k])),
+  jfet: same1, scr: same1, triac: same1, diac: same1, ujt: same1, optocoupler: same1, bridge: each(), photodiode: each(), solar: each(), loadcell: each(), ledbar: each(), rtd: same1, thermocouple: same1, lvdt: same1, lamp: same1, rheostat: same1,
+  lm35: same1, hall: same1, pressure: same1, acs712: same1, lm393: whole(8), ad620: whole(8), uln2003: whole(16), l293d: whole(16), adc0804: whole(20), dac0808: whole(16),
+  transformer: same1, filmcap: two('capacitor', (p) => ({ c: p.c, v0: 0 })), induction: same1, synchronous: same1, singlephase: same1, dcmachine: same1, stepper: same1,
+  mains: (q) => (q.params.on === '1' ? [{ type: 'voltage-signal', params: sine({ amp: q.params.v * Math.SQRT2, freq: q.params.f }), pins: [0, 1] }] : []),
+  threephase: (q) => (q.params.on === '1' ? [0, -120, 120].map((a, k) => ({ type: 'voltage-signal', params: sine({ amp: (q.params.v * Math.SQRT2) / Math.sqrt(3), freq: q.params.f }, a), pins: [k, 3] })) : []),
+  wattmeter: () => [{ type: 'ammeter', params: {}, pins: [0, 1] }, { type: 'voltmeter', params: {}, pins: [2, 3] }], probe: () => [{ type: 'voltmeter', params: {}, pins: [0, 1] }], lcr: null,
+  // The trainer is drawn as the sources and lamps in use
+  trainer: (q) => { const p = q.params, spare = { spare: true }; return [dc(5, 0, 1, spare), { type: 'voltage-signal', params: { wave: 'square', amp: 2.5, offset: 2.5, freq: p.f, phase: 0, duty: 50 }, pins: [2, 1], ...spare }, dc(0, 3, 1, spare), ...K8.map((k) => dc(p[`s${k}`] === '1' ? 5 : 0, 4 + k, 1, spare)), ...K8.map((k) => ({ type: 'voltmeter', params: {}, pins: [12 + k, 1], ...spare }))]; },
+  dipswitch: (q) => K8.filter((k) => q.params[`s${k + 1}`] === '1').map((k) => [k, k + 8]),
+  hc10: whole(14), hc11: whole(14), hc27: whole(14), hc20: whole(14), hc7266: whole(14), hc14: whole(14), hc125: whole(14), hc283: whole(16), hc85: whole(16), hc151: whole(16), hc157: whole(16), hc139: whole(16), hc148: whole(16), hc147: whole(16), ls47: whole(16), ls90: whole(14), ls93: whole(14), hc192: whole(16), hc193: whole(16), hc194: whole(16), hc164: whole(14), hc165: whole(16), hc595: whole(16), hc574: whole(20), hc573: whole(20), hc76: whole(16), hc181: whole(24), hc189: whole(16), cd4017: whole(16),
   hc00: whole(14), hc02: whole(14), hc04: whole(14), hc08: whole(14), hc32: whole(14), hc86: whole(14), hc74: whole(14), hc112: whole(16), hc161: whole(16), hc138: whole(16), hc153: whole(16), cd4511: whole(16),
   fuse: [[0, 1]], switch: (q) => [[1, q.params.side === '1' ? 0 : 2]], button: [[0, 1], [2, 3]],
 };
@@ -38,12 +52,12 @@ export function toSchematic(doc, parts, library, results = {}, volts = () => nul
 
   let list = []; const count = {}, spot = new Map();
   for (const q of doc.items) {
-    const how = PAPER[q.type]; if (!how) { if (q.type === 'scope') notes.push(`${q.id} (scope)`); continue; } if (q.broken) { notes.push(`${q.id} (burnt out)`); continue; }
-    if (Array.isArray(how) || q.type === 'switch') { for (const [a, b] of Array.isArray(how) ? how : how(q)) join(pin(q, a), pin(q, b)); continue; }
-    for (const e of how(q, parts[q.type].circuit(q, (k) => k, {}), results)) { const pre = NAME[e.type]; list.push({ id: pre ? pre + (count[pre] = (count[pre] || 0) + 1) : q.id + (e.tail || ''), type: e.type, params: e.params, nets: e.pins.map((k) => { const n = pin(q, k); if (!spot.has(n)) spot.set(n, `${q.id}:${k}`); return n; }) }); }
+    const how = PAPER[q.type]; if (!how) { if (q.type === 'scope') notes.push(`${q.id} (scope)`); else if (q.type === 'lcr') notes.push(`${q.id} (meter)`); continue; } if (q.broken) { notes.push(`${q.id} (burnt out)`); continue; }
+    if (Array.isArray(how) || q.type === 'switch' || q.type === 'dipswitch') { for (const [a, b] of Array.isArray(how) ? how : how(q)) join(pin(q, a), pin(q, b)); continue; }
+    for (const e of how(q, parts[q.type].circuit(q, (k) => k, {}), results)) { const pre = NAME[e.type]; list.push({ id: pre ? pre + (count[pre] = (count[pre] || 0) + 1) : q.id + (e.tail || ''), type: e.type, params: e.params, spare: e.spare, nets: e.pins.map((k) => { const n = pin(q, k); if (!spot.has(n)) spot.set(n, `${q.id}:${k}`); return n; }) }); }
   }
   for (const p of list) p.nets = p.nets.map(root); const volt = new Map(); for (const [n, p] of spot) if (!volt.has(root(n))) volt.set(root(n), volts(p) ?? 0);
-  for (let again = true; again;) { const use = new Map(); for (const p of list) for (const n of new Set(p.nets)) use.set(n, (use.get(n) || 0) + 1); const keep = list.filter((p) => { const loose = p.nets.filter((n) => use.get(n) < 2).length; return p.nets.length === 2 ? !loose && p.nets[0] !== p.nets[1] : loose < p.nets.length; }); again = keep.length < list.length; for (const p of list) if (!keep.includes(p)) notes.push(`${p.id} (${p.type === 'voltage-dc' && list.some((q) => q.type === 'opamp') ? 'op-amp power' : 'not in a complete circuit'})`); list = keep; }
+  for (let again = true; again;) { const use = new Map(); for (const p of list) for (const n of new Set(p.nets)) use.set(n, (use.get(n) || 0) + 1); const keep = list.filter((p) => { const loose = p.nets.filter((n) => use.get(n) < 2).length; return p.nets.length === 2 ? !loose && p.nets[0] !== p.nets[1] : loose < p.nets.length; }); again = keep.length < list.length; for (const p of list) if (!keep.includes(p) && !p.spare) notes.push(`${p.id} (${p.type === 'voltage-dc' && list.some((q) => q.type === 'opamp') ? 'op-amp power' : 'not in a complete circuit'})`); list = keep; }
   if (!list.length) throw new Error('There’s no complete circuit on the bench to draw yet.');
 
   // Separate circuits are drawn side by side, each with its own ground

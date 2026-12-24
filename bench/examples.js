@@ -115,4 +115,40 @@ export const EXAMPLES = [
     ['hc08', 'hc32', 'hc86'].forEach((c, k) => { const x = 13 + k * 12, r = Math.round((x - 3) * 0.82); b.plug(c, `${x}e`); b.wire(`${x + 6}a`, `-b${r + 6}`, BLACK); b.wire(`${x}j`, `+t${r}`, RED); b.wire(k ? `${x - 12}c` : '4e', `${x}d`, YELLOW); b.wire(k ? `${x - 11}c` : '9e', `${x + 1}d`, BLUE); b.bend('resistor', `${x + 2}b`, `${x + 8}b`, { r: 330 }); b.bend('led', `${x + 8}d`, `${x + 9}d`, { colour: ['red', 'green', 'blue'][k] }); b.wire(`${x + 9}a`, `-b${r + 9}`, BLACK); });
     return b.done();
   } },
+  { name: 'Mains to steady 5 V', group: 'Electronics', about: 'Transformer, bridge rectifier, capacitor and a 7805. The scope shows the ripple and the clean output.', build() {
+    const b = builder('Mains to steady 5 V'), ac = b.put('mains', -40, -24), t = b.put('transformer', -38, 6, { v: 24, va: 12 }), os = b.put('scope', 12, -25, { tdiv: 5e-3, v1: 5, v2: 2, level: 14, pos1: -2, pos2: -2 });
+    b.wire(`${ac}:0`, `${t}:0`, RED); b.wire(`${ac}:1`, `${t}:1`, BLACK); b.plug('bridge', '6e'); b.wire(`${t}:2`, '6j', YELLOW); b.wire(`${t}:3`, '7j', YELLOW); b.wire('6a', '+b4', RED); b.wire('7a', '-b5', BLACK);
+    b.bend('electrolytic', '11b', '13b', { c: 4.7e-4 }); b.wire('11a', '+b9', RED); b.wire('13a', '-b11', BLACK); b.plug('regulator', '17c'); b.wire('17a', '+b14', RED); b.wire('18a', '-b15', BLACK); b.bend('resistor', '19b', '24b', { r: 100, watts: 0.5 }); b.wire('24a', '-b20', BLACK);
+    b.probe(os, '+b17', '19e', '-b22'); return b.done();
+  } },
+  { name: 'Diode curve on the scope', group: 'Electronics', about: 'Voltage across, current up: the I-V curve, drawn live. Swap in a Zener or an LED.', build() {
+    const b = builder('Diode curve on the scope'), fg = b.put('generator', -36, -6, { freq: 50, amp: 5 }), os = b.put('scope', 12, -25, { tdiv: 5e-3, v1: 0.5, v2: 0.1, view: 'xy' });
+    b.bend('resistor', '5c', '10c', { r: 220 }); b.bend('diode', '10d', '15d', { model: '1N4148' }); b.bend('resistor', '15b', '20b', { r: 10 }); b.wire('20a', '-b16', BLACK); b.probe(fg, '5a', '-b3'); b.probe(os, '10e', '15e', '-b20'); return b.done();
+  } },
+  { name: 'SCR lamp dimmer', group: 'Electronics', about: 'Turn the blue knob: the SCR fires later in each cycle and the lamp dims.', build() {
+    const b = builder('SCR lamp dimmer'), ac = b.put('mains', -40, -24), t = b.put('transformer', -38, 6, { v: 24, va: 50 }), la = b.put('lamp', 32, 2, { kind: '24V' }), os = b.put('scope', 12, -25, { tdiv: 5e-3, v1: 20, v2: 20, level: 5 });
+    b.wire(`${ac}:0`, `${t}:0`, RED); b.wire(`${ac}:1`, `${t}:1`, BLACK); b.wire(`${t}:2`, `${la}:0`, YELLOW); b.wire(`${la}:1`, '11a', YELLOW); b.wire(`${t}:4`, '-b2', BLACK); b.plug('scr', '10c'); b.wire('10a', '-b8', BLACK);
+    b.wire('11b', '16a', YELLOW); b.plug('pot', '16c', { r: 10000, pos: 25 }); b.bend('resistor', '18d', '22d', { r: 1000 }); b.bend('ceramic', '22b', '24b', { c: 1e-6 }); b.wire('24a', '-b20', BLACK); b.bend('diode', '22e', '12e', { model: '1N4148' }); b.probe(os, '11d', '22c', '-b22'); return b.done();
+  } },
+  { name: '4-bit adder', group: 'Digital logic', about: 'Switches 0 to 3 are A, 4 to 7 are B. The lamps show the sum. It starts at 3 + 6.', build() {
+    const b = builder('4-bit adder'), t = b.put('trainer', 0, 25, { s0: '1', s1: '1', s5: '1', s6: '1' }); b.wire(`${t}:0`, '+b1', RED); b.wire(`${t}:1`, '-b1', BLACK); b.wire('+b2', '+t2', RED); b.plug('hc283', '9e'); b.wire('16b', '-b15', BLACK); b.wire('15b', '-b14', BLACK); b.wire('9j', '+t8', RED);
+    ['13a', '11a', '11j', '13j', '14a', '10a', '10j', '14j'].forEach((h, k) => b.wire(`${t}:${4 + k}`, h, k < 4 ? GREEN : BLUE)); ['12a', '9a', '12j', '15j', '16j'].forEach((h, k) => b.wire(h, `${t}:${12 + k}`, YELLOW)); return b.done();
+  } },
+  { name: 'Decade counter', group: 'Digital logic', about: 'A 74LS90 counting the trainer’s clock from 0 to 9 on four lamps.', build() {
+    const b = builder('Decade counter'), t = b.put('trainer', 0, 25, { f: 2 }); b.wire(`${t}:0`, '+b1', RED); b.wire(`${t}:1`, '-b1', BLACK); b.wire('-b2', '-t2', BLACK); b.plug('ls90', '10e'); b.wire('14b', '+b12', RED); b.wire('14j', '-t12', BLACK);
+    [['11b', '-b9'], ['12b', '-b10'], ['15b', '-b13'], ['16b', '-b14']].forEach(([a, c]) => b.wire(a, c, BLACK)); b.wire(`${t}:2`, '10j', WHITE); b.wire('12h', '10a', GREEN); ['12j', '15j', '16j', '13j'].forEach((h, k) => b.wire(h, `${t}:${12 + k}`, YELLOW)); return b.done();
+  } },
+  { name: 'Stepper motor by hand', group: 'Drives and instrumentation', about: 'Turn on trainer switches 0, 1, 2, 3 one after another to step the motor.', build() {
+    const b = builder('Stepper motor by hand'), ps = b.put('supply', -38, -6, { v: 12, limit: 1.5 }), t = b.put('trainer', 0, 25, { s0: '1' }), m = b.put('stepper', 34, -2); b.wire(`${ps}:0`, '+t1', RED); b.wire(`${ps}:1`, '-b1', BLACK); b.wire(`${t}:1`, '-b3', BLACK); b.plug('uln2003', '8e'); b.wire('15b', '-b13', BLACK); b.wire('15j', '+t13', RED);
+    [0, 1, 2, 3].forEach((k) => b.wire(`${t}:${4 + k}`, `${8 + k}a`, GREEN)); [0, 3, 2, 5].forEach((p, k) => b.wire(`${8 + k}j`, `${m}:${p}`, YELLOW)); b.wire('+t20', `${m}:1`, RED); b.wire('+t22', `${m}:4`, RED); return b.done();
+  } },
+  { name: 'Three-phase motor, two wattmeters', group: 'Drives and instrumentation', about: 'A star-connected motor on 400 V. Add the two readings for the total power.', build() {
+    const b = builder('Three-phase motor, two wattmeters'), ac = b.put('threephase', -40, -10), w1 = b.put('wattmeter', -6, -26), w2 = b.put('wattmeter', 16, -26), m = b.put('induction', 38, 6, { load: 5 });
+    b.probe(w1, `${ac}:0`, `${m}:0`, `${ac}:0`, `${ac}:1`); b.probe(w2, `${ac}:2`, `${m}:2`, `${ac}:2`, `${ac}:1`); b.wire(`${ac}:1`, `${m}:1`, YELLOW); [3, 4, 5].forEach((k) => b.wire(`${m}:${k}`, `28${'abc'[k - 3]}`, BLACK)); return b.done();
+  } },
+  { name: 'Weighing scale', group: 'Drives and instrumentation', about: 'A load cell into an AD620: half a volt for every kilogram.', build() {
+    const b = builder('Weighing scale'), p1 = b.put('supply', -38, -22, { v: 9, limit: 0.2 }), p2 = b.put('supply', -38, 14, { v: 9, limit: 0.2 }), lc = b.put('loadcell', 6, -20, { kg: 5 }), mm = b.put('multimeter', 33, 2, { mode: 'v' });
+    b.wire(`${p1}:1`, '-t1', BLACK); b.wire(`${p1}:0`, '+t1', RED); b.wire(`${p2}:0`, '-b1', BLACK); b.wire(`${p2}:1`, '+b1', BLUE); b.wire('-t3', '-b3', BLACK); b.plug('ad620', '10e'); b.wire('11j', '+t8', RED); b.wire('13a', '+b11', BLUE); b.wire('13j', '-t12', BLACK); b.bend('resistor', '10d', '10h', { r: 178.5 });
+    b.probe(lc, '+t15', '-t16', '12a', '11a'); b.probe(mm, '12j', '-b20'); return b.done();
+  } },
 ];
