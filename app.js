@@ -14,6 +14,7 @@ import { setScreen } from './output/theme.js';
 import { attachInput } from './editor/input.js';
 import { EXAMPLES } from './editor/examples.js';
 import * as store from './editor/storage.js';
+import { protect } from './output/backup.js';
 import { Panel } from './output/panel.js';
 import { readTrace, traceList } from './output/traces.js';
 import { download, safeName, svgImage, fontCSS } from './output/files.js';
@@ -523,7 +524,7 @@ const app = {
 
   // ---- files ----
   save() {
-    const go = () => { this.dialogClose(); this.toast(store.save(this.doc) ? `Saved “${this.doc.name}” on this device.` : "There's no room to save here. Use Save as file from the menu."); this.savedAs = this.doc.name; };
+    const go = () => { protect(); this.dialogClose(); this.toast(store.save(this.doc) ? `Saved “${this.doc.name}” on this device.` : "There's no room to save here. Use Save as file from the menu."); this.savedAs = this.doc.name; };
     if (store.hasSaved(this.doc.name) && this.savedAs !== this.doc.name) {
       this.dialog('Replace the saved circuit?', el('p', { textContent: `There is already a saved circuit called “${this.doc.name}”.` }), el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Replace it', onclick: go }), el('button', { textContent: 'Keep both', onclick: () => { this.doc.name = this.freeName(this.doc.name); this.update(); go(); } })));
     } else go();
@@ -551,7 +552,7 @@ const app = {
     const same = (d) => JSON.stringify({ p: d.parts, w: d.wires }) === now;
     if (!this.doc.parts.length || !this.history.past.length || store.savedList().some((s) => same(s.doc))) return go();
     this.dialog('Save this circuit first?', el('p', { textContent: `“${this.doc.name}” has changes that aren't saved.` }), el('div', { className: 'row' },
-      el('button', { className: 'primary', textContent: 'Save, then continue', onclick: () => { if (store.hasSaved(this.doc.name) && this.savedAs !== this.doc.name) this.doc.name = this.freeName(this.doc.name); if (!store.save(this.doc)) return this.toast("There's no room to save here. Use Save as file from the menu."); this.dialogClose(); go(); } }),
+      el('button', { className: 'primary', textContent: 'Save, then continue', onclick: () => { protect(); if (store.hasSaved(this.doc.name) && this.savedAs !== this.doc.name) this.doc.name = this.freeName(this.doc.name); if (!store.save(this.doc)) return this.toast("There's no room to save here. Use Save as file from the menu."); this.dialogClose(); go(); } }),
       el('button', { textContent: "Don't save", onclick: () => { this.dialogClose(); go(); } })));
   },
   async openFile(file) {

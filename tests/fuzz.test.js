@@ -8,7 +8,7 @@ import { EXAMPLES as DRAWINGS } from '../editor/examples.js';
 import { Runner } from '../bench/runner.js';
 import { LIBRARY } from '../parts/index.js';
 import { readDoc, toNetlist } from '../editor/document.js';
-import { pack, unpack, LIMIT } from '../bench/keep.js';
+import { pack, unpack, LIMIT, squeeze } from '../bench/keep.js';
 import * as M from '../bench/model.js';
 const G = 'Damaged files', rng = (n) => () => ((n = (n * 16807) % 2147483647) / 2147483647), copy = (o) => JSON.parse(JSON.stringify(o));
 const JUNK = [null, -1, 0.5, 1e9, NaN, '', 'x', 'R1:-1', 'R1:0.5', 'R1:', 'R1:9', 'R1: 0', 'R1:1e0', 'R1:0x1', 'NOPE:0', 'BB1/99z', 'BB1/', ':', 'a:b:c', '__proto__:0', [], [1], [1, 2, 3], ['a', 'b'], {}, true, 'constructor', '9'.repeat(60)];
@@ -33,9 +33,12 @@ test(G, 'A wire can only join a pin that exists', () => {
 });
 test(G, 'A share link gives back the same bench, and one that unpacks too big is stopped', async () => {
   const d = EXAMPLES.find((e) => e.name === 'KVL lab').build(); ok(JSON.stringify(await unpack(await pack(d))) === JSON.stringify(d), 'round trip');
-  const fails = async (t) => { try { await unpack(t); } catch (e) { return e.message; } return 'opened'; }, bomb = await pack({ x: 'a'.repeat(4e7) }); ok(bomb.length < 1e5, `the bomb is only ${bomb.length} characters`);
+  const fails = async (t) => { try { await unpack(t); } catch (e) { return e.message; } return 'opened'; }, bomb = await squeeze(new TextEncoder().encode(JSON.stringify({ x: 'a'.repeat(4e7) }))); ok(bomb.length < 1e5, `the bomb is only ${bomb.length} characters`);
   ok(await fails(bomb) === 'too big', 'the bomb'); ok(await fails('A'.repeat(LIMIT.link + 1)) === 'too big', 'a huge link'); ok(await fails('!!!') !== 'opened' && await fails('') !== 'opened' && await fails((await pack(d)).slice(0, 80)) !== 'opened', 'junk');
 });
 test(G, 'A leg clipped onto another part’s leg holds, and two can’t hold only each other', () => {
   const R = (id, a, b) => ({ id, type: 'resistor', rot: 0, params: { r: 1000, watts: 0.25 }, legs: [a, b] }), d = M.newBench(); d.items.push(R('R1', [30, 20], [35, 20]), R('R2', [40, 20], [45, 20])); const m = M.moveEnd(d, PARTS, 'R1', 1, 'R2:0').doc, w = M.addWire(m, PARTS, 'R1:1', [50, 30], '#D23B2E').doc, at = M.where(w, 'R1:1', PARTS); ok(at[0] === 40 && at[2] === 20, `${at}`); ok(M.moveEnd(m, PARTS, 'R2', 0, 'R1:1').error, 'ring'); M.readBench(copy(w), PARTS);
 });
+test(G, 'A link is only made if it can be opened again', async () => { const why = async (d) => { try { await pack(d); } catch (e) { return e.message; } return ''; }, next = rng(3); ok(await why({ x: 'a'.repeat(LIMIT.bench + 1) }) === 'too big', 'too much inside'); let s = ''; while (s.length < 2.5e6) s += String.fromCharCode(33 + Math.floor(next() * 90)); ok(await why({ s }) === 'too big', 'too long a link'); s = s.slice(0, 1.2e6); ok((await unpack(await pack({ s }))).s === s, 'a big one that fits'); });
+test(G, 'A chain of 300 parts clipped leg to leg is placed right, whatever the order', () => { const d = M.newBench(); for (let k = 1; k <= 300; k++) d.items.push({ id: `R${k}`, type: 'resistor', rot: 0, params: { r: 1000, watts: 0.25 }, legs: [k === 300 ? [70, 30] : `R${k + 1}:0`, [k / 10, 40]] }); d.wires.push({ id: 'W1', a: 'R1:0', b: [0, 45], colour: '#D23B2E' }); const r = M.readBench(copy(d), PARTS); for (const k of [1, 150, 299]) { const at = M.where(r, `R${k}:0`, PARTS); ok(at[0] === 70 && at[2] === 30, `R${k} at ${at}`); } });
+test(G, 'Report settings from a file keep only what is used', () => { const d = EXAMPLES.find((e) => e.name === 'KVL lab').build(), r = M.readBench(copy(d), PARTS); ok(JSON.stringify(r.report) === JSON.stringify(d.report), JSON.stringify(r.report)); const b = M.readBench({ ...copy(d), report: { junk: 'x'.repeat(1e6), name: 'n'.repeat(1e6), cols: Array(500).fill({ key: 'a', head: 'b' }) } }, PARTS); ok(JSON.stringify(b.report).length < 2000 && !b.report.junk); });

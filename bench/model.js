@@ -34,16 +34,20 @@ export function legs(d, item, parts) {
   });
 }
 // World position [x, y, z] of any point
-export function where(d, p, parts, deep = 0) {
+export function where(d, p, parts) {
   if (Array.isArray(p)) return [p[0], 0.25, p[1]];
   if (isHole(p)) { const i = holeInfo(d, p); if (!i) return [0, 0, 0]; const [x, z] = toWorld(i.b, i.h.x, i.h.z); return [x, TOP, z]; }
   const [id, k] = p.split(':'), item = find(d, id), def = parts[item.type];
   if (def.post) { const [x, y, z] = def.post(Number(k), item.params), [a, c] = spin(x, z, item.rot || 0); return [item.x + a, y, item.z + c]; }
   const at = legs(d, item, parts)[k];
   if (isHole(at)) { const w = where(d, at, parts); return [w[0], w[1] + 1.1, w[2]]; }
-  if (isPin(at)) return deep > 20 ? [0, 0.4, 0] : where(d, at, parts, deep + 1); // a leg clipped onto another part's leg
+  // A leg clipped onto another part's leg: follow it to whatever holds it up,
+  // however long the chain is. A ring holds nothing, and can't be made or opened.
+  if (isPin(at)) { const seen = new Set([p]); let q = at; for (;;) { if (seen.has(q)) return [0, 0.4, 0]; seen.add(q); const [i, n] = q.split(':'), next = find(d, i)?.legs?.[n]; if (!isPin(next)) return where(d, q, parts); q = next; } }
   return [at[0], def.bendy ? 0.4 : 0.4, at[1]];
 }
+// Lab report settings that came with a file: only the fields that are used
+function readReport(r) { if (!r || typeof r !== 'object') return null; const t = (v, n) => (typeof v === 'string' ? v.slice(0, n) : typeof v === 'number' ? String(v) : ''); return { no: t(r.no, 30), name: t(r.name, 200), caption: t(r.caption, 200), supply: t(r.supply, 400), source: t(r.source, 12), cols: (Array.isArray(r.cols) ? r.cols : []).filter((c) => c && typeof c.key === 'string').slice(0, 24).map((c) => ({ key: c.key.slice(0, 30), head: t(c.head, 30) })) }; }
 // Do these legs hang on each other in a ring, with nothing holding them up?
 export function ring(d, p, parts) { const seen = new Set(); while (isPin(p)) { if (seen.has(p)) return true; seen.add(p); const [id, k] = p.split(':'), q = find(d, id); p = q?.legs ? q.legs[k] : null; } return false; }
 // The strip a point belongs to: everything with the same key touches.
@@ -258,7 +262,7 @@ export function readBench(raw, parts) {
   if (raw.version > VERSION) bad('it was made by a newer version. Reload the app to update it.');
   if (raw.items.length > 1000 || raw.wires.length > 4000) bad('it has more parts than the bench can hold.');
   const num = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 5000, seen = new Set(), id = (s) => { if (typeof s !== 'string' || !/^[A-Za-z0-9_]{1,12}$/.test(s) || seen.has(s)) bad('names are missing or repeated.'); seen.add(s); return s; };
-  const d = { version: VERSION, kind: 'bench', name: String(raw.name || 'My bench').slice(0, 60), items: [], wires: [], report: raw.report && typeof raw.report === 'object' ? raw.report : null };
+  const d = { version: VERSION, kind: 'bench', name: String(raw.name || 'My bench').slice(0, 60), items: [], wires: [], report: readReport(raw.report) };
   if (typeof raw.lab === 'string' && /^[a-z]{1,12}$/.test(raw.lab)) d.lab = raw.lab;
   if (Number.isInteger(raw.real) && raw.real > 0 && raw.real < 2 ** 31) d.real = raw.real;
   const point = (p) => (Array.isArray(p) ? (p.length === 2 && num(p[0]) && num(p[1]) ? [p[0], p[1]] : bad('something has no proper position.')) : typeof p === 'string' && p.length < 40 ? p : bad('a connection is damaged.'));

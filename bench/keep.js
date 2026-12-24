@@ -17,5 +17,7 @@ async function pipe(bytes, stream, most = Infinity) {
   for (;;) { const { done, value } = await r.read(); if (done) break; n += value.length; if (n > most) { r.cancel().catch(() => {}); throw new Error('too big'); } bits.push(value); }
   const out = new Uint8Array(n); let at = 0; for (const b of bits) { out.set(b, at); at += b.length; } return out;
 }
-export async function pack(doc) { const b = await pipe(new TextEncoder().encode(JSON.stringify(doc)), new CompressionStream('deflate-raw')); let s = ''; for (const c of b) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+// Never makes a link that unpack() would refuse
+export async function pack(doc) { const raw = new TextEncoder().encode(JSON.stringify(doc)); if (raw.length > LIMIT.bench) throw new Error('too big'); const s = await squeeze(raw); if (s.length > LIMIT.link) throw new Error('too big'); return s; }
+export async function squeeze(raw) { const b = await pipe(raw, new CompressionStream('deflate-raw')); let s = ''; for (const c of b) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 export async function unpack(text) { if (text.length > LIMIT.link) throw new Error('too big'); const b = Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)); return JSON.parse(new TextDecoder().decode(await pipe(b, new DecompressionStream('deflate-raw'), LIMIT.bench))); }
