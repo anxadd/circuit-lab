@@ -115,6 +115,9 @@ await step('phone bench', async () => {
 
   // Find my mistake
   await loadExample(page, 'First light'); await page.tap('#check'); await wait(600);
+  await page.evaluate(() => window.lab.toast('A message while the card is open')); await wait(300);
+  const tb = await page.evaluate(() => [document.getElementById('toast').getBoundingClientRect().bottom, document.getElementById('side').getBoundingClientRect().top]);
+  check(tb[0] <= tb[1] + 1, `phone: a message sits above the open card, not over it (${tb.map(Math.round)})`);
   await shot(page, 'phone-check');
   await page.goBack(); await wait(700);
   check(await page.evaluate(() => document.getElementById('check').getAttribute('aria-pressed') === 'false'), 'phone: back closes Find my mistake');
