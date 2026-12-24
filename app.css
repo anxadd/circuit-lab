@@ -290,3 +290,4 @@ dialog p { margin: 8px 0; max-width: 65ch; }
 .blue #app > #run, .blue #app > #inspector, .blue #app > #results { background: var(--plate); } .blue #top button { color: #181817; } .blue #app > #stage { background: #30312E !important; }
 @media (max-width: 760px) { .blue #palette h2 { display: none; } .blue #top { gap: 5px; } .blue #top button, .blue #top a { padding: 0 8px; font-size: 14px; } .blue #top button.icon { width: 32px; padding: 0; } .blue #top button svg { width: 18px; height: 18px; } .blue #top #name { flex: 1 1 60px; padding: 0 4px; } }
 @media (max-height: 500px) and (min-width: 561px) { .blue #palette h2 { display: none; } .blue #palette { padding-top: 6px; } }
+@media (min-width: 761px) and (min-height: 501px) { .blue #palette { overflow-x: hidden; } }
