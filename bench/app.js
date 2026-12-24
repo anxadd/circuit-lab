@@ -22,7 +22,7 @@ import { Vector3 as V3 } from '../vendor/three.js';
 const $ = (id) => document.getElementById(id), view = $('view'), body = document.body, small = matchMedia('(max-width: 760px), (max-height: 480px)');
 let stage; window.boot?.step('Starting 3D graphics');
 try { stage = new Stage(view, PARTS); } catch (e) { $('nogl').hidden = false; window.boot?.ready(); for (const n of ['parts', 'dock', 'top']) $(n).hidden = true; throw e; }
-document.fonts?.load('600 20px "Barlow Semi Condensed"').catch(() => {});
+document.fonts?.load('600 20px "Lab Text"').catch(() => {});
 
 const past = [], future = [];
 let picked = null, group = [], clip = null, selecting = false, tool = null, colour = COLOURS[0][0], drag = null, soft = null, noteFor = '';
@@ -142,6 +142,7 @@ function up(e) {
   if (d.add || d.many) { $('box').hidden = true; if (d.moved) { if (d.box) select([...(d.touch || group.length ? group : picked ? [picked] : []), ...inBox(...d.box)]); return; } const id = d.hit?.id; if (d.many && !d.add) return pick(id ?? null); if (id) { const c = chosen(); select(c.includes(id) ? c.filter((v) => v !== id) : [...c, id]); } return; }
   if (d.pull && d.moved) { if (d.to) { const r = M.addWire(app.doc, PARTS, d.pull, d.to, tint(d.pull, d.to)); if (r.error) toast(r.error); else commit(r.doc); } if (tool?.from) tool.from = null; return; }
   if (d.moved) return;
+  if (!d.hit && !tool) { const g = stage.gauge(e.clientX, e.clientY); if (g) { stage.room.pickQ = g; stage.room.hold = 0; stage.dirty = true; return; } }
   if (tool?.kind === 'place') { aimPart(e.clientX, e.clientY); return drop(); } if (tool?.kind === 'wire') return wireAt(stage.socket(e.clientX, e.clientY, d.touch));
   if (d.hit?.control?.tap) { const q = M.find(app.doc, d.hit.id); if (picked !== q.id) pick(q.id); return commit(M.setParam(app.doc, q.id, d.hit.control.tap(q.params))); }
   if (d.pressing) return pick(d.pressing); if (!dragging) pick(d.hit?.id ?? null);
@@ -235,12 +236,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function start() {
   resize(); const link = location.hash.startsWith('#b='); let doc = null;
   if (link) { try { doc = M.readBench(await Keep.unpack(location.hash.slice(3)), PARTS); history.replaceState(null, '', location.pathname); } catch { toast('That link is damaged, so its bench couldn’t be opened.'); } }
-  if (!doc) { const l = Keep.last(); if (l) { try { doc = M.readBench(l, PARTS); } catch { /* start fresh */ } } } await Promise.race([document.fonts.load('600 20px "Barlow Semi Condensed"').catch(() => {}), wait(1500)]);
+  if (!doc) { const l = Keep.last(); if (l) { try { doc = M.readBench(l, PARTS); } catch { /* start fresh */ } } } await Promise.race([document.fonts.load('600 20px "Lab Text"').catch(() => {}), wait(1500)]);
   tray(); $('find').oninput = tray;
   window.boot?.step('Placing the parts'); await wait(0);
   try { load(doc || EXAMPLES[0].build()); } catch (e) { if (!doc) throw e; console.error(e); load(EXAMPLES[0].build()); toast('Your last bench couldn’t be shown, so here is an example instead.'); }
   // Graphics programs are built in the background where the browser can, so the page keeps responding
   window.boot?.step('Warming up the graphics'); await wait(30); await Promise.race([stage.warm(), wait(12000)]); resize(); near = false; fit(true); app.ready = true;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || app.still; // the lights come up as you walk in, unless motion is off
+  if (!calm) { stage.room.power(true, true); body.classList.add('waking'); const wake = () => { if (!body.classList.contains('waking')) return; body.classList.add('awake'); body.classList.remove('waking'); }; setTimeout(wake, 750); addEventListener('pointerdown', wake, { once: true }); addEventListener('keydown', wake, { once: true }); }
   frame(performance.now()); window.boot?.ready(); requestAnimationFrame(loop);
 }
 start();

@@ -1,6 +1,6 @@
 {
   "name": "Circuit Lab", "short_name": "Circuit Lab", "id": "./", "start_url": "./", "scope": "./", "display": "standalone",
-  "background_color": "#FDFEFD", "theme_color": "#0F4A3C",
+  "background_color": "#0B0908", "theme_color": "#0B0908",
   "description": "Draw a circuit, solve it, and export the table and graph.",
   "icons": [
     { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },

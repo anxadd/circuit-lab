@@ -8,7 +8,7 @@ export const SHEET_CSS = `
 .sym circle,.sym rect{fill:#FDFEFD}
 .w.one{stroke:#0E8A5F;stroke-width:3}.w.unknown{stroke:#7C8797;stroke-dasharray:5 5}
 .j{fill:#16264C}.loose{fill:#FDFEFD;stroke:#16264C;stroke-width:1.5}
-text{font-family:"Barlow Semi Condensed","Arial Narrow",sans-serif;fill:#16264C;font-size:14px}
+text{font-family:"Lab Text", "Chakra Petch",sans-serif;fill:#16264C;font-size:14px}
 .id{font-weight:600}.val{fill:#3E4C6E}.mark{font-size:13px;text-anchor:middle;dominant-baseline:central}
 .glyph{font-size:19px;font-weight:600;text-anchor:middle;dominant-baseline:central}
 .read{fill:#A8330F;font-weight:600;font-size:15px}.node{fill:#A8330F;font-size:13px}

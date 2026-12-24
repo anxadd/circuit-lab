@@ -2,18 +2,19 @@
 // The version and file list are written by `node tools/stamp.js`. Run that
 // after any change, or phones will keep the old copy.
 // stamp:start
-const VERSION = '9ece556c01a4';
+const VERSION = 'd3e0036a8361';
 const FILES = [
  "./",
  "tests/",
  "app.css",
  "app.js",
- "assets/barlow-400.woff2",
- "assets/barlow-500.woff2",
- "assets/barlow-600.woff2",
+ "assets/chakra-400.woff2",
+ "assets/chakra-500.woff2",
+ "assets/chakra-600.woff2",
  "assets/icon-192.png",
  "assets/icon-512.png",
  "assets/icon.svg",
+ "assets/michroma-400.woff2",
  "assets/parts/battery.png",
  "assets/parts/board.png",
  "assets/parts/button.png",
@@ -120,6 +121,7 @@ const FILES = [
  "bench/parts/transistor.js",
  "bench/parts/zener.js",
  "bench/real.js",
+ "bench/room.js",
  "bench/runner.js",
  "bench/schematic.js",
  "bench/scope-math.js",
@@ -246,6 +248,7 @@ const FILES = [
  "tests/editor.test.js",
  "tests/engine.test.js",
  "tests/flow.test.js",
+ "tests/gauges.test.js",
  "tests/group.test.js",
  "tests/index.html",
  "tests/kit.js",

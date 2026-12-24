@@ -8,6 +8,8 @@ Guided labs (`bench/labs.js`) check your wiring step by step, take the readings 
 
 Real-world parts (`bench/real.js`, off by default) makes every resistor, capacitor and supply a little off its label and every meter read a little off. The bench shows a label while it's on, and a lab report made from those readings says they were simulated.
 
+The bench stands in a room (`bench/room.js`) you can go all the way round. The gauges built into it read the selected part or wire, or the supply when nothing is selected. They show true RMS. Tap a needle to put its value on the rolling digits.
+
 The oscilloscope has cursors, measurements, single capture, FFT, XY and maths.
 
 **The blueprint** (`blueprint.html`) is a drawing editor for schematics, graphs and lab reports. It has two kinds of sheet:
@@ -17,7 +19,7 @@ The oscilloscope has cursors, measurements, single capture, FFT, XY and maths.
 
 Both export CSV and PNG. Circuits also export a lab report as a Word file: experiment number and name, circuit diagram with caption, resistor values, and a table of meter readings for the supply voltages you type. The readings can be worked out, taken from the bench, or typed in from your own lab, with calculated values and percentage error if you want them.
 
-After a DC or Time run, dots move along the wires to show the solved currents, and wire colour shows voltage. There are two looks, blueprint and paper. Exports are always white.
+After a DC or Time run, dots move along the wires to show the solved currents, and wire colour shows voltage. There are two looks, dark and paper. Exports are always white.
 
 If a circuit has no single answer, the app says why instead of showing a number.
 
@@ -88,4 +90,4 @@ A bench part goes in `bench/parts/`. It has `pins` (or `bendy` legs), `circuit()
 - Light sensors, stepper and servo motors, and microcontrollers are not included.
 - Testing so far is in Chromium, including simulated phone sizes and touch. The bench has also been opened in Zen, a Firefox-based browser. Real phones and Safari are untested.
 
-The font is Barlow Semi Condensed, under the SIL Open Font License (`assets/barlow-LICENSE.txt`).
+The fonts are Chakra Petch and Michroma, under the SIL Open Font License (`assets/chakra-LICENSE.txt`, `assets/michroma-LICENSE.txt`). They are cut down to the characters the app uses, renamed, and given an Ω and µ drawn to match.

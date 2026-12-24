@@ -48,7 +48,8 @@ export function standing(feet, height, spread) {
 
 // Text and pictures on surfaces
 export function paint(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
-export const FONT = '"Barlow Semi Condensed", "Arial Narrow", sans-serif';
+export const WIDE = '"Lab Wide", "Lab Text", sans-serif';
+export const FONT = '"Lab Text", "Chakra Petch", sans-serif';
 export function decal(w, d, pxW, draw, opts = {}) { // flat picture, facing up
   const pxH = Math.round((pxW * d) / w), m = new T.MeshStandardMaterial({ map: paint(pxW, pxH, draw), transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, ...opts });
   const q = new T.Mesh(new T.PlaneGeometry(w, d), m); q.rotation.x = -Math.PI / 2; q.receiveShadow = true; return q;

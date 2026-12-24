@@ -6,7 +6,7 @@
 import { format } from '../parts/units.js';
 import { PAPER } from './theme.js';
 
-const FONT = '"Barlow Semi Condensed", "Arial Narrow", sans-serif';
+const FONT = '"Lab Text", "Chakra Petch", sans-serif';
 
 export function niceTicks(lo, hi, count) {
   const raw = (hi - lo) / Math.max(1, count), mag = 10 ** Math.floor(Math.log10(raw));

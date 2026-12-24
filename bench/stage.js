@@ -4,6 +4,7 @@ import { T, box, cyl, tube, mesh, plastic, metal, tin, mat, paint, decal, glow, 
 import { OrbitControls, EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from '../vendor/three.js';
 import { holes, footprint, SIZES, TOP, RAILS, rowZ } from './board.js';
 import * as M from './model.js';
+import { Room, powerOf } from './room.js';
 import { flatPath, canLie } from './group.js';
 
 const UP = new T.Vector3(0, 1, 0), V = (a) => new T.Vector3(...a);
@@ -17,47 +18,27 @@ export class Stage {
     this.parts = parts; this.canvas = canvas; this.views = new Map(); this.dirty = true; this.show = { current: false, xray: false }; this.fx = []; this.clock = 0;
     const r = (this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: still }));
     r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.12; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false;
-    const s = (this.scene = new T.Scene()); s.background = new T.Color('#0A0908'); s.fog = new T.Fog('#0A0908', 130, 330);
+    const s = (this.scene = new T.Scene()); s.background = new T.Color('#0B0908');
     s.environment = this.studio(); s.environmentIntensity = 0.62; this.lamps = [0, 1, 2].map(() => { const l = new T.PointLight('#fff', 0, 46, 1.6); s.add(l); return l; });
     const cam = (this.cam = new T.PerspectiveCamera(32, 1, 1, 900)); cam.position.set(6, 62, 82);
-    const c = (this.orbit = new OrbitControls(cam, canvas)); c.target.set(0, 2, -2); c.enableDamping = true; c.dampingFactor = 0.12; c.maxPolarAngle = 1.5; c.minDistance = 9; c.maxDistance = 430; c.zoomToCursor = true; c.addEventListener('change', () => { c.target.y = Math.max(0, c.target.y); this.dirty = true; });
-    // One warm lamp overhead makes the pool of light; a cool rim comes from behind
+    const c = (this.orbit = new OrbitControls(cam, canvas)); c.target.set(0, 2, -2); c.enableDamping = true; c.dampingFactor = 0.12; c.maxPolarAngle = 1.52; c.minDistance = 9; c.maxDistance = 330; c.zoomToCursor = true; c.addEventListener('change', () => { this.dirty = true; });
+    // One lamp overhead makes the pool of light; a warm rim comes off the wall slots
     const lamp = (this.sun = new T.SpotLight('#FFF7EC', 3.5, 0, 0.62, 0.85, 0)); lamp.position.set(-30, 118, 46); lamp.target.position.set(-2, 0, -4); lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); Object.assign(lamp.shadow.camera, { near: 40, far: 240 }); lamp.shadow.bias = -0.0004; lamp.shadow.normalBias = 0.08; lamp.shadow.radius = 5;
-    const rim = new T.DirectionalLight('#C9D6EE', 0.3); rim.position.set(50, 38, -80); s.add(lamp, lamp.target, rim); this.room = [[lamp, 3.5, 0.2], [rim, 0.3, 0.26]]; this.lit = 1;
-    this.table(); this.wires = new T.Group(); this.items = new T.Group(); this.over = new T.Group(); s.add(this.items, this.wires, this.over);
-    const g = new T.RingGeometry(0.36, 0.56, 24); g.rotateX(-Math.PI / 2); this.ring = new T.InstancedMesh(g, new T.MeshBasicMaterial({ color: '#FFB02E', toneMapped: false, transparent: true, depthTest: false }), 64); this.ring.count = 0; this.ring.renderOrder = 9; this.ring.frustumCulled = false; this.over.add(this.ring);
+    const rim = new T.DirectionalLight('#EFE6DC', 0.6); rim.position.set(40, 26, -90); s.add(lamp, lamp.target, rim); this.lights = [[lamp, 3.5, 0.12], [rim, 0.6, 0.06]]; this.lit = -1;
+    this.blob = new T.MeshBasicMaterial({ map: paint(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 10, 64, 64, 64); r.addColorStop(0, 'rgba(0,0,0,.62)'); r.addColorStop(0.55, 'rgba(0,0,0,.34)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+    this.room = new Room(s); this.wires = new T.Group(); this.items = new T.Group(); this.over = new T.Group(); s.add(this.items, this.wires, this.over);
+    const g = new T.RingGeometry(0.36, 0.56, 24); g.rotateX(-Math.PI / 2); this.ring = new T.InstancedMesh(g, new T.MeshBasicMaterial({ color: '#FF5A1F', toneMapped: false, transparent: true, depthTest: false }), 64); this.ring.count = 0; this.ring.renderOrder = 9; this.ring.frustumCulled = false; this.over.add(this.ring);
     this.dots = new T.InstancedMesh(new T.SphereGeometry(0.3, 10, 8), new T.MeshBasicMaterial({ color: '#FFE27A', toneMapped: false }), 1200); this.dots.count = 0; this.dots.frustumCulled = false; this.over.add(this.dots);
-    this.handles = [0, 1, 2].map((_, k) => { const h = new T.Mesh(new T.SphereGeometry(k === 2 ? 0.46 : 0.62, 20, 14), new T.MeshBasicMaterial({ color: k === 2 ? '#FFFFFF' : '#FFB02E', transparent: true, opacity: 0.85, depthTest: false, toneMapped: false })); h.visible = false; h.renderOrder = 10; this.over.add(h); return h; });
-    this.composer = new EffectComposer(r, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 })); this.composer.addPass(new RenderPass(s, cam)); this.bloom = new UnrealBloomPass(new T.Vector2(4, 4), 0.5, 0.55, 1.15); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
+    this.handles = [0, 1, 2].map((_, k) => { const h = new T.Mesh(new T.SphereGeometry(k === 2 ? 0.46 : 0.62, 20, 14), new T.MeshBasicMaterial({ color: k === 2 ? '#FFFFFF' : '#FF5A1F', transparent: true, opacity: 0.85, depthTest: false, toneMapped: false })); h.visible = false; h.renderOrder = 10; this.over.add(h); return h; });
+    this.composer = new EffectComposer(r, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 })); this.composer.addPass(new RenderPass(s, cam)); this.bloom = new UnrealBloomPass(new T.Vector2(4, 4), 0.42, 0.5, 2.1); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
     this.fine = true; this.ratio = Math.min(Math.max(1, devicePixelRatio || 1), 2); this.ray = new T.Raycaster();
   }
 
   studio() { // what shiny things reflect: a soft lamp, a cool window, a dark room
     const e = new T.Scene(), put = (c, k, w, h, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); e.add(m); };
-    e.background = new T.Color('#1B1917'); put('#FFF4E6', 8.4, 9, 6, -3, 9, 4); put('#C6D2E8', 2.6, 3, 8, 10, 3, -6); put('#FFF4E4', 2.2, 8, 3, 0, 4, 11); put('#2A2723', 1, 40, 40, 0, -8, 0);
+    e.background = new T.Color('#1B1917'); put('#FFF4E6', 8.4, 9, 6, -3, 9, 4); put('#FFB27A', 2.4, 1.6, 8, 10, 3, -6); put('#FFB27A', 1.8, 1.4, 8, -11, 3, -5); put('#A5A29B', 1.5, 26, 7, 0, 3, -13); put('#FFF4E4', 2.2, 8, 3, 0, 4, 11); put('#2A2723', 1, 40, 40, 0, -8, 0);
     const pm = new T.PMREMGenerator(this.r), t = pm.fromScene(e, 0.03).texture; pm.dispose(); return t;
   }
-  table() { // walnut desk, cutting mat, and the parts drawers behind it
-    const rnd = ((n) => () => ((n = (n * 16807) % 2147483647) / 2147483647))(77);
-    const wood = paint(1024, 1024, (g, w, h) => { for (let p = 0; p < 4; p++) { const y0 = p * 256, l = 17 + rnd() * 5; g.fillStyle = `hsl(${22 + rnd() * 5},27%,${l}%)`; g.fillRect(0, y0, w, 256); g.save(); g.beginPath(); g.rect(0, y0, w, 256); g.clip(); const cx = rnd() * w, cy = y0 + 60 + rnd() * 140; for (let k = 0; k < 150; k++) { const y = y0 - 40 + k * 2.3 + rnd() * 2, bend = 26 * Math.exp(-(((y - cy) / 60) ** 2)); g.strokeStyle = rnd() < 0.5 ? `rgba(12,6,3,${0.06 + rnd() * 0.16})` : `rgba(188,146,110,${0.02 + rnd() * 0.07})`; g.lineWidth = 0.6 + rnd() * 1.8; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(cx - 200, y, cx - 90, y + (y < cy ? -bend : bend), cx, y + (y < cy ? -bend : bend)); g.bezierCurveTo(cx + 90, y + (y < cy ? -bend : bend), cx + 200, y, w, y); g.stroke(); } g.restore(); g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, y0, w, 1.6); } }); wood.wrapS = wood.wrapT = T.RepeatWrapping; wood.repeat.set(4, 6);
-    const desk = new T.Mesh(new T.PlaneGeometry(520, 300), new T.MeshStandardMaterial({ map: wood, roughness: 0.62, envMapIntensity: 0.55 })); desk.rotation.x = -Math.PI / 2; desk.position.set(0, -0.5, 48); desk.receiveShadow = true;
-    const W = 132, D = 84, map = paint(2048, 1303, (g, w, h) => { g.fillStyle = '#1C443B'; g.fillRect(0, 0, w, h); const u = w / W; for (let k = 0; k < 9000; k++) { g.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.025)'; g.fillRect(rnd() * w, rnd() * h, 2, 2); }
-      for (let x = 6; x <= W - 6; x += 5) { g.fillStyle = `rgba(214,232,214,${(x - 6) % 10 ? 0.07 : 0.17})`; g.fillRect(x * u, 6 * u, 1.6, h - 12 * u); } for (let y = 6; y <= D - 6; y += 6) { g.fillStyle = `rgba(214,232,214,${(y - 6) % 12 ? 0.07 : 0.17})`; g.fillRect(6 * u, y * u, w - 12 * u, 1.6); }
-      g.strokeStyle = 'rgba(222,236,220,.5)'; g.lineWidth = 2.4; g.strokeRect(6 * u, 6 * u, w - 12 * u, h - 12 * u); g.fillStyle = 'rgba(222,236,220,.62)'; for (let k = 0; k <= (W - 12) * 2; k++) { const x = (6 + k / 2) * u, t = k % 20 ? (k % 10 ? 0.7 : 1.2) : 1.8; g.fillRect(x, (6 - t) * u, 1.4, t * u); g.fillRect(x, h - 6 * u, 1.4, t * u); }
-      g.font = `500 ${1.5 * u}px ${FONT}`; g.textAlign = 'center'; for (let k = 10; k < W - 12; k += 10) g.fillText(String(k), (6 + k) * u, 3.2 * u); g.textAlign = 'right'; g.font = `600 ${2.6 * u}px ${FONT}`; g.fillText('Circuit Lab', w - 8 * u, h - 8.4 * u); });
-    const sh = new T.Shape(), R = 2.4, x = W / 2, z = D / 2; sh.moveTo(-x + R, -z); sh.lineTo(x - R, -z); sh.quadraticCurveTo(x, -z, x, -z + R); sh.lineTo(x, z - R); sh.quadraticCurveTo(x, z, x - R, z); sh.lineTo(-x + R, z); sh.quadraticCurveTo(-x, z, -x, z - R); sh.lineTo(-x, -z + R); sh.quadraticCurveTo(-x, -z, -x + R, -z);
-    const mg = new T.ExtrudeGeometry(sh, { depth: 0.45, bevelEnabled: false }), uv = mg.attributes.uv, ps = mg.attributes.position; for (let k = 0; k < uv.count; k++) uv.setXY(k, ps.getX(k) / W + 0.5, ps.getY(k) / D + 0.5); const pad = new T.Mesh(mg, new T.MeshStandardMaterial({ map, roughness: 0.78 })); pad.rotation.x = -Math.PI / 2; pad.position.y = -0.46; pad.receiveShadow = pad.castShadow = true;
-    const wall = new T.Mesh(new T.PlaneGeometry(520, 190), new T.MeshStandardMaterial({ color: '#3B3733', roughness: 0.95 })); wall.position.set(0, 90, -98); this.scene.add(desk, pad, wall);
-    // Drawers: clear fronts with coloured parts inside
-    const cols = 15, rows = 6, n = cols * rows, cell = [11.4, 7.4], cab = new T.Group(), M4 = new T.Matrix4(), hue = ['#C24A34', '#D79A2B', '#3E8E5A', '#3C6FB6', '#A9A49A', '#7D5AA8', '#C97B3A']; cab.position.set(0, 0, -86);
-    const inst = (geo, m, f) => { const q = new T.InstancedMesh(geo, m, n); for (let k = 0; k < n; k++) f(q, k, ((k % cols) - (cols - 1) / 2) * (cell[0] + 0.8), 5 + Math.floor(k / cols) * (cell[1] + 0.8)); q.raycast = () => {}; cab.add(q); };
-    const frame = new T.Mesh(new T.BoxGeometry(cols * 12.2 + 3, rows * 8.2 + 2.6, 17), new T.MeshStandardMaterial({ color: '#23211F', roughness: 0.8 })); frame.position.set(0, rows * 4.1 + 0.9, -1.2); cab.add(frame);
-    inst(new T.BoxGeometry(cell[0], cell[1], 0.6), new T.MeshStandardMaterial({ color: '#8E8A82', roughness: 0.22 }), (q, k, x, y) => { q.setMatrixAt(k, M4.makeTranslation(x, y, 7.6)); q.setColorAt(k, new T.Color('#8E8A82').lerp(new T.Color(hue[Math.floor(rnd() * 7)]), 0.16 + rnd() * 0.26).multiplyScalar(0.42 + rnd() * 0.22)); });
-    inst(new T.BoxGeometry(4.6, 1.7, 0.2), new T.MeshStandardMaterial({ color: '#8F897C', roughness: 0.9 }), (q, k, x, y) => q.setMatrixAt(k, M4.makeTranslation(x, y + 1.4, 8))); inst(new T.BoxGeometry(3, 0.7, 1.2), new T.MeshStandardMaterial({ color: '#2A2826', roughness: 0.6 }), (q, k, x, y) => q.setMatrixAt(k, M4.makeTranslation(x, y - 1.6, 8.2)));
-    this.scene.add(cab); const spill = new T.PointLight('#FFC691', 1500, 130, 1.7); spill.position.set(44, 62, -58); this.scene.add(spill); this.room.push([spill, 1500, 40]);
-    const blob = paint(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 10, 64, 64, 64); r.addColorStop(0, 'rgba(0,0,0,.62)'); r.addColorStop(0.55, 'rgba(0,0,0,.34)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }); this.blob = new T.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
-  }
-
   board(q) {
     const g = new T.Group(), [w, d] = footprint(q.size), cols = SIZES[q.size].cols, H = holes(q.size), skin = new T.MeshStandardMaterial({ color: '#DADAD6', roughness: 0.55, transparent: true });
     const body = mesh(new T.RoundedBoxGeometry(w, TOP, d, 2, 0.22), skin, 0, TOP / 2, 0); g.add(body);
@@ -76,7 +57,7 @@ export class Stage {
 
   // ---- keeping up with the bench ----
   set(doc, picked = this.picked, group = this.group) {
-    this.doc = doc; this.picked = picked; const seen = new Set();
+    this.doc = doc; this.picked = picked; this.room.table(...doc.items.reduce((m, q) => (q.legs ? m : [Math.max(m[0], Math.abs(q.x) + 14), Math.max(m[1], Math.abs(q.z) + 10)]), [0, 0])); const seen = new Set();
     for (const q of doc.items) {
       const def = this.parts[q.type], feet = def.bendy ? q.legs.map((p) => M.where(doc, p, this.parts)) : null, onto = def.plugs && M.boardAt(doc, q.x, q.z);
       const look = { ...q, x: 0, z: 0, tips: 0, legs: 0, params: this.shape(def, q.params) }, key = JSON.stringify([look, feet, !!onto]); seen.add(q.id); let v = this.views.get(q.id);
@@ -128,7 +109,7 @@ export class Stage {
     for (const o of this.marks || []) { o.removeFromParent(); o.geometry.dispose(); } this.marks = (group.length ? group : [id]).map((k) => this.outline(k)).filter(Boolean); for (const o of this.marks) this.over.add(o); this.dirty = true;
   }
   outline(id) {
-    const v = this.views.get(id); if (!v) return null; const paintIt = new T.MeshBasicMaterial({ color: '#FFB02E', toneMapped: false }), make = (geo) => { const m = new T.Mesh(geo, paintIt); m.raycast = () => {}; return m; };
+    const v = this.views.get(id); if (!v) return null; const paintIt = new T.MeshBasicMaterial({ color: '#FF5A1F', toneMapped: false }), make = (geo) => { const m = new T.Mesh(geo, paintIt); m.raycast = () => {}; return m; };
     if (v.wire) return make(new T.TubeGeometry(v.curve, 60, 0.34, 7)).translateY(-0.05); const q = M.find(this.doc, id), b = bounds(v.g), c = b.getCenter(new T.Vector3()), s = b.getSize(new T.Vector3()), small = !!q.legs || this.parts[q.type].plugs; if (q.legs && !this.group.length) return null;
     const o = small ? 0.45 : 1.1, W = s.x / 2 + o, D = s.z / 2 + o, r = small ? 0.5 : 1.4, p = new T.Shape(); p.moveTo(-W + r, -D); p.lineTo(W - r, -D); p.quadraticCurveTo(W, -D, W, -D + r); p.lineTo(W, D - r); p.quadraticCurveTo(W, D, W - r, D); p.lineTo(-W + r, D); p.quadraticCurveTo(-W, D, -W, D - r); p.lineTo(-W, -D + r); p.quadraticCurveTo(-W, -D, -W + r, -D);
     const m = make(new T.TubeGeometry(new T.CatmullRomCurve3(p.getPoints(10).map((u) => new T.Vector3(u.x, 0, u.y)), true, 'centripetal'), 160, small ? 0.09 : 0.16, 6)); m.position.set(c.x, M.boardAt(this.doc, c.x, c.z) && q.type !== 'board' ? TOP + 0.1 : 0.2, c.z); return m;
@@ -179,7 +160,7 @@ export class Stage {
   size(w, h) { const px = this.ratio; this.r.setPixelRatio(px); this.r.setSize(w, h, false); this.composer.setPixelRatio(px); this.composer.setSize(w, h); this.bloom.resolution.set(w / 2, h / 2); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.dirty = true; }
   frameAll(instant, inset = {}, only = null) { // point the camera at everything on the bench
     const b = new T.Box3(), boxes = this.items.children.filter((g) => !only || only.includes(g.userData.id)).map(bounds); for (const x of boxes) { x.max.y = Math.min(x.max.y, 40); b.union(x); } if (b.isEmpty()) b.set(new T.Vector3(-20, 0, -15), new T.Vector3(20, 4, 15)); const c = b.getCenter(new T.Vector3()); c.y = 3;
-    const way = new T.Vector3(0.1, 0.78, 1).normalize(); let D = 30; const probe = this.cam.clone(), pts = []; for (const e of boxes.length ? boxes : [b]) for (const x of [e.min.x, e.max.x]) for (const y of [e.min.y, e.max.y]) for (const z of [e.min.z, e.max.z]) pts.push(new T.Vector3(x, y, z));
+    const way = new T.Vector3(0.16, 0.66, 1).normalize(); let D = 30; const probe = this.cam.clone(), pts = []; for (const e of boxes.length ? boxes : [b]) for (const x of [e.min.x, e.max.x]) for (const y of [e.min.y, e.max.y]) for (const z of [e.min.z, e.max.z]) pts.push(new T.Vector3(x, y, z));
     const L = -1 + 2 * (inset.left || 0), R = 1 - 2 * (inset.right || 0), U = 1 - 2 * (inset.top || 0), B = -1 + 2 * (inset.bottom || 0); let off = [0, 0];
     for (; D < 420; D += 1.5) { probe.position.copy(c).addScaledVector(way, D); probe.lookAt(c); probe.updateMatrixWorld(); probe.updateProjectionMatrix(); const s = pts.map((p) => p.clone().project(probe)), x0 = Math.min(...s.map((p) => p.x)), x1 = Math.max(...s.map((p) => p.x)), y0 = Math.min(...s.map((p) => p.y)), y1 = Math.max(...s.map((p) => p.y)); if (x1 - x0 < (R - L) * 0.95 && y1 - y0 < (U - B) * 0.95) { off = [(x0 + x1) / 2 - (L + R) / 2, (y0 + y1) / 2 - (B + U) / 2]; break; } }
     const half = Math.tan((this.cam.fov * Math.PI) / 360) * D, right = new T.Vector3().crossVectors(way.clone().negate(), UP).normalize(), fwd = way.clone().setY(0).normalize().negate(); c.addScaledVector(right, off[0] * half * this.cam.aspect).addScaledVector(fwd, (off[1] * half) / Math.max(0.4, way.y)); const pos = c.clone().addScaledVector(way, D);
@@ -188,10 +169,16 @@ export class Stage {
   live(runner, dt) { // screens, lights, knobs, motors, currents
     const R = runner.results; let top = 0; for (const k in runner.nodes) top = Math.max(top, Math.abs(runner.nodes[k])); this.top = top; const sig = `${runner.time.toFixed(4)}${runner.paused}`; if (sig !== this.sig) { this.sig = sig; this.dirty = true; }
     for (const q of this.doc.items) { const v = this.views.get(q.id); if (!v) continue; if (q.type === 'board') { const u = v.g.userData, on = this.show.xray; if (u.bars.visible !== on) { u.bars.visible = on; u.skin.opacity = on ? 0.16 : 1; u.skin.depthWrite = !on; u.print.material.opacity = on ? 0.45 : 1; this.dirty = true; } if (on) { u.strips.forEach((s, k) => u.bars.setColorAt(k, voltColour(this.stripVolts(runner, q, s), top))); u.bars.instanceColor.needsUpdate = true; } continue; } v.def.live?.(v.g, R, q, dt, runner.stateOf(q.id)); }
-    const want = this.show.dark ? 0 : 1; if (Math.abs(this.lit - want) > 0.004) { this.lit += (want - this.lit) * Math.min(1, dt * 7); this.dirty = true; const k = this.lit; for (const [l, day, night] of this.room) l.intensity = night + (day - night) * k; this.scene.environmentIntensity = 0.07 + 0.55 * k; }
+    this.room.power(!this.show.dark); if (this.room.tick(dt)) this.dirty = true; if (this.room.read(this.aimed(runner), dt)) this.dirty = true;
+    const k = this.room.lamp; if (k !== this.lit) { this.lit = k; this.dirty = true; for (const [l, day, night] of this.lights) l.intensity = night + (day - night) * k; this.scene.environmentIntensity = 0.07 + 0.55 * k; }
     let n = 0; for (const q of this.doc.items) if (q.type === 'led' && n < 3) { const h = this.views.get(q.id)?.g.userData.halo; if (!h || h.material.opacity < 0.02) continue; const l = this.lamps[n++]; h.getWorldPosition(l.position); l.position.y += 1.2; l.color.copy(h.material.color); l.intensity = h.material.opacity * (this.show.dark ? 190 : 26); } for (; n < 3; n++) this.lamps[n].intensity = 0;
     this.dots.count = 0; if (this.show.current && runner.sim) this.flow(runner, dt); 
   }
+  aimed(runner) { // what the gauges read: the selected part or wire, or else the supply
+    const doc = this.doc, R = runner.results, w = doc.wires.find((q) => q.id === this.picked), what = (q) => this.parts[q.type].name; if (w) return { id: w.id, what: 'Wire', v: runner.volts(w.a) || 0, i: runner.wires()[w.id] || 0, w: 0 };
+    const q = doc.items.find((x) => x.id === this.picked && x.type !== 'board') || doc.items.find((x) => ['supply', 'battery', 'generator'].includes(x.type)); if (!q) return { id: 'Ready', what: 'Nothing powered yet', v: 0, i: 0 }; return { id: q.id, what: what(q), ...powerOf(q, this.parts[q.type], R, (k) => runner.volts(`${q.id}:${k}`)) };
+  }
+  gauge(px, py) { this.aim(px, py); return this.ray.intersectObjects(this.room.dials.map((d) => d.q), false)[0]?.object.userData.gauge || null; }
   stripHoles({ b, h }) { return holes(b.size).filter((q) => q.strip === h.strip).map((q) => M.where(this.doc, `${b.id}/${q.name}`, this.parts)); }
   stripVolts(runner, b, strip) { const h = holes(b.size).find((q) => q.strip === strip); return runner.volts(`${b.id}/${h.name}`); }
   flow(runner, dt) {
@@ -205,8 +192,7 @@ export class Stage {
   render(dt) {
     if (this.fly) { const f = this.fly; f.t = Math.min(1, f.t + dt / 0.55); const e = 1 - (1 - f.t) ** 3; this.cam.position.lerpVectors(f.from, f.to, e); this.orbit.target.lerpVectors(f.a, f.b, e); if (f.t >= 1) this.fly = null; this.dirty = true; }
     for (const h of this.handles) if (h.visible) h.scale.setScalar(Math.max(0.35, Math.min(2.2, this.cam.position.distanceTo(h.position) / 75)));
-    const far = this.cam.position.distanceTo(this.orbit.target); this.scene.fog.near = far + 55; this.scene.fog.far = far + 250;
-    this.orbit.update(); this.fx = this.fx.filter((f) => { f.t += dt; this.dirty = true; if (f.t >= f.life) { f.o.removeFromParent(); f.o.material.dispose(); return false; } f.step(f.o, Math.max(0, f.t / f.life)); return true; });
+    this.orbit.update(); this.room.keepIn(this.cam, this.orbit.target); this.cam.lookAt(this.orbit.target); this.room.see(this.cam); this.fx = this.fx.filter((f) => { f.t += dt; this.dirty = true; if (f.t >= f.life) { f.o.removeFromParent(); f.o.material.dispose(); return false; } f.step(f.o, Math.max(0, f.t / f.life)); return true; });
     if (!this.dirty) return false; this.dirty = false; if (this.tagIds?.length) this.moveTags(); for (const v of this.views.values()) if (v.g.userData.busy) { this.r.shadowMap.needsUpdate = true; break; }
     if (this.fine) this.composer.render(dt); else this.r.render(this.scene, this.cam); return true;
   }

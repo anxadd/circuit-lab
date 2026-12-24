@@ -5,7 +5,7 @@ import { toCSV, download, safeName, canvasImage } from './files.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const FONT = '"Barlow Semi Condensed", "Arial Narrow", sans-serif';
+const FONT = '"Lab Text", "Chakra Petch", sans-serif';
 const LANE = 34, LEFT = 84, MOST = 24;
 
 // Each step is one change: a clock edge or a switch. Steps are spaced evenly.

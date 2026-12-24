@@ -36,9 +36,9 @@ export async function svgImage(svg, w, h, scale) {
 }
 export async function fontCSS() { // a picture can't load files, so put the font inside it
   const one = async (w) => {
-    const buf = new Uint8Array(await (await fetch(new URL(`../assets/barlow-${w}.woff2`, import.meta.url))).arrayBuffer());
+    const buf = new Uint8Array(await (await fetch(new URL(`../assets/chakra-${w}.woff2`, import.meta.url))).arrayBuffer());
     let s = ''; for (const b of buf) s += String.fromCharCode(b);
-    return `@font-face{font-family:"Barlow Semi Condensed";font-weight:${w};src:url(data:font/woff2;base64,${btoa(s)})}`;
+    return `@font-face{font-family:"Lab Text";font-weight:${w};src:url(data:font/woff2;base64,${btoa(s)})}`;
   };
   return (await Promise.all([one(400), one(600)])).join('');
 }
