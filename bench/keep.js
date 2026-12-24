@@ -7,6 +7,8 @@ export const autosave = (doc) => write(NOW, doc);
 export const last = () => read(NOW, null);
 export const list = () => Object.values(read(ALL, {})).sort((a, b) => b.when - a.when);
 export const save = (doc) => write(ALL, { ...read(ALL, {}), [doc.name]: { name: doc.name, when: Date.now(), doc } });
+export const has = (name) => Object.hasOwn(read(ALL, {}), name);
+export const freeName = (base) => { let k = 2; while (has(`${base} ${k}`)) k++; return `${base} ${k}`; };
 export const forget = (name) => { const a = read(ALL, {}); delete a[name]; return write(ALL, a); };
 
 // Anyone can write a link, and a few KB can unpack to gigabytes. So the size is

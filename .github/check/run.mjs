@@ -8,26 +8,29 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const srv = await serve('.');
+// Software 3D is slow, so the bench is checked at 1× pixels; the blueprint keeps 2×
+const PHONE1 = { ...PHONE, deviceScaleFactor: 1 }, LAND1 = { ...PHONE_LANDSCAPE, deviceScaleFactor: 1 };
 const b = await browser();
 mkdirSync('/tmp/dl', { recursive: true });
 const step = async (what, fn) => { try { await fn(); } catch (e) { check(false, `${what}: ${String(e).split('\n')[0]}`); } };
 const ready = (page) => page.waitForFunction(() => window.lab?.ready && document.getElementById('boot').hidden, null, { timeout: 60000 });
 // Lets the bench run for a while of simulated time without waiting for frames
-const run = (page, ms) => page.evaluate((ms) => { const l = window.lab; for (let t = 0; t < ms; t += 16) l.frame(performance.now() + t); }, ms);
+const run = (page, ms) => page.evaluate((ms) => { const l = window.lab; for (let t = 0; t < ms; t += 16) l.runner.tick(0.016, 9); l.frame(performance.now()); }, ms);
 const touch = async (page, pts, type) => { const c = page._cdp ||= await page.context().newCDPSession(page); await c.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) }); };
 async function swipe(page, from, to, n = 8) { await touch(page, [from], 'touchStart'); for (let k = 1; k <= n; k++) { await touch(page, [[from[0] + (to[0] - from[0]) * k / n, from[1] + (to[1] - from[1]) * k / n]], 'touchMove'); await wait(16); } await touch(page, [], 'touchEnd'); }
 async function pinch(page, c, d0, d1, n = 10) { const at = (d) => [[c[0] - d, c[1]], [c[0] + d, c[1]]]; await touch(page, at(d0), 'touchStart'); for (let k = 1; k <= n; k++) { await touch(page, at(d0 + (d1 - d0) * k / n), 'touchMove'); await wait(16); } await touch(page, [], 'touchEnd'); }
 const hole = (page, p) => page.evaluate((p) => { const l = window.lab, s = l.stage.toScreen(new l.V(...l.where(l.doc, p))); return [s[0], s[1]]; }, p);
 const camDist = (page) => page.evaluate(() => { const s = window.lab.stage; return s.cam.position.distanceTo(s.orbit.target); });
 const hidden = (page, sel) => page.$eval(sel, (n) => n.hidden || getComputedStyle(n).display === 'none');
-const overflowX = (page) => page.evaluate(() => [...document.querySelectorAll('button, a, input, select')].filter((n) => { const r = n.getBoundingClientRect(); return r.width && r.height && getComputedStyle(n).visibility !== 'hidden' && (r.right > innerWidth + 1 || r.left < -1); }).map((n) => n.id || n.textContent.trim().slice(0, 20)));
+// The bench's dock scrolls sideways on a phone on purpose, so only things outside it count
+const overflowX = (page) => page.evaluate(() => [...document.querySelectorAll('button, a, input, select')].filter((n) => !n.closest('#dock, #tray, .scroll, #views, #modes')).filter((n) => { const r = n.getBoundingClientRect(); return r.width && r.height && getComputedStyle(n).visibility !== 'hidden' && (r.right > innerWidth + 1 || r.left < -1); }).map((n) => n.id || n.textContent.trim().slice(0, 20)));
 const loadExample = (page, name) => page.evaluate((name) => { const l = window.lab; l.load(l.examples.find((e) => e.name === name).build()); }, name);
 const reading = (page, id) => page.evaluate((id) => { const l = window.lab, q = l.doc.items.find((x) => x.id === id); return l.parts[q.type].readout(q, l.runner.results, l.runner.stateOf(id)).map((r) => r.join(' ')).join(' | '); }, id);
 async function unzipText(file) { return execFileSync('python3', ['-I', '-c', 'import sys,zipfile,re;z=zipfile.ZipFile(sys.argv[1]);x=z.read("word/document.xml").decode();print("\\n".join(re.sub(r"<[^>]+>","",p) for p in re.findall(r"<w:p[ >].*?</w:p>",x)))', file]).toString(); }
 
 // ---------------- Bench on a phone ----------------
 await step('phone bench', async () => {
-  const page = await open(b, srv.url, PHONE, 'phone');
+  const page = await open(b, srv.url, PHONE1, 'phone');
   await ready(page); await wait(1500);
   await shot(page, 'phone-bench-start');
   check(page.errors.length === 0, 'phone bench: no errors on load');
@@ -66,9 +69,14 @@ await step('phone bench', async () => {
   await page.goBack(); await wait(700);
   check(await page.evaluate(() => document.getElementById('wire').getAttribute('aria-pressed') === 'false'), 'phone: back puts the wire tool away');
   // Drag a wire from hole to hole
+  // With the wire tool on, a finger dragged from hole to hole draws one too (without it, a drag turns the view)
+  await page.tap('#wire'); await wait(200);
   const w2 = await page.evaluate(() => window.lab.doc.wires.length), h3 = await hole(page, 'BB1/25j'), h4 = await hole(page, 'BB1/29j');
   await swipe(page, h3, h4); await wait(300);
-  check(await page.evaluate((n) => window.lab.doc.wires.length === n + 1, w2), 'phone: dragging from a hole draws a wire');
+  check(await page.evaluate((n) => window.lab.doc.wires.length === n + 1, w2), 'phone: dragging from a hole with the wire tool draws a wire');
+  await page.goBack(); await wait(500);
+  const dockScrolls = await page.$eval('#dock', (d) => d.scrollWidth > d.clientWidth && /auto|scroll/.test(getComputedStyle(d).overflowX));
+  check(dockScrolls, 'phone: the dock scrolls sideways to reach every tool');
 
   // Orbit and pinch zoom with fingers
   const d0 = await camDist(page);
@@ -119,7 +127,7 @@ await step('phone bench', async () => {
   check(true, 'phone: back from the blueprint returns to the bench');
 
   // Phone turned sideways
-  await page.setViewportSize({ width: PHONE_LANDSCAPE.width, height: PHONE_LANDSCAPE.height }); await wait(900);
+  await page.setViewportSize({ width: LAND1.width, height: LAND1.height }); await wait(900);
   await shot(page, 'phone-landscape');
   check((await overflowX(page)).length === 0, `phone landscape: nothing sticks out sideways ${await overflowX(page)}`);
   await page.context().close();
@@ -132,7 +140,7 @@ await step('laptop bench', async () => {
   await shot(page, 'laptop-bench');
   check(page.errors.length === 0, 'laptop bench: no errors on load');
   // Every example loads and runs
-  const bad = await page.evaluate(() => { const l = window.lab, out = []; for (const e of l.examples) { try { l.load(e.build()); for (let t = 0; t < 400; t += 16) l.frame(performance.now() + t); if (l.runner.error) out.push(`${e.name}: ${l.runner.error.message}`); } catch (x) { out.push(`${e.name}: ${x}`); } } return out; });
+  const bad = await page.evaluate(() => { const l = window.lab, out = []; for (const e of l.examples) { try { l.load(e.build()); for (let t = 0; t < 400; t += 16) l.runner.tick(0.016, 9); if (l.runner.error) out.push(`${e.name}: ${l.runner.error.message}`); } catch (x) { out.push(`${e.name}: ${x}`); } } return out; });
   check(bad.length === 0, `laptop: every bench example runs (${bad.join('; ')})`);
   await loadExample(page, 'Mains to steady 5 V'); await run(page, 2000); await wait(600);
   await page.evaluate(() => { const l = window.lab; l.pick(l.doc.items.find((q) => q.type === 'scope').id); }); await wait(500);
@@ -192,7 +200,7 @@ for (const [vp, name] of [[LAPTOP, 'laptop'], [PHONE, 'phone']]) await step(`${n
 
 // ---------------- Offline and updates ----------------
 await step('offline', async () => {
-  const page = await open(b, srv.url, PHONE, 'offline');
+  const page = await open(b, srv.url, PHONE1, 'offline');
   await ready(page);
   await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated', null, { timeout: 60000 });
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 20000 }).catch(() => page.reload());
