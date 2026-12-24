@@ -2,7 +2,7 @@
 // The version and file list are written by `node tools/stamp.js`. Run that
 // after any change, or phones will keep the old copy.
 // stamp:start
-const VERSION = '77fe28d69580';
+const VERSION = '273d78d90d14';
 const FILES = [
  "./",
  "tests/",
