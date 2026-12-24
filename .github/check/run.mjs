@@ -131,6 +131,7 @@ await step('phone bench', async () => {
 
   // Phone turned sideways
   await page.setViewportSize({ width: LAND1.width, height: LAND1.height }); await wait(900);
+  await page.evaluate(() => document.getElementById('dock').scrollLeft = 0); await wait(300);
   await shot(page, 'phone-landscape');
   check((await overflowX(page)).length === 0, `phone landscape: nothing sticks out sideways ${await overflowX(page)}`);
   await page.context().close();
@@ -201,6 +202,7 @@ for (const [vp, name] of [[LAPTOP, 'laptop'], [PHONE, 'phone']]) await step(`${n
     const [g] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.click('#png')]); check(/\.png$/.test(g.suggestedFilename()), `${name}: Save graph downloads`);
     await page.goBack(); await wait(600); check(await hidden(page, '#results'), `${name}: back closes the results`);
   }
+  if (name === 'phone') { await page.setViewportSize({ width: PHONE_LANDSCAPE.width, height: PHONE_LANDSCAPE.height }); await wait(800); await shot(page, 'phone-blueprint-landscape'); check((await overflowX(page)).length === 0, `phone landscape blueprint: nothing sticks out sideways ${await overflowX(page)}`); }
   check(page.errors.length === 0, `${name} blueprint: no errors (${page.errors.slice(0, 2)})`);
   await page.context().close();
 });
