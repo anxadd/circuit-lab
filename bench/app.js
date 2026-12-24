@@ -168,7 +168,9 @@ function say(x, y, t) { const n = $('tip'); n.textContent = t; n.hidden = false;
 
 // ---- messages and sound ----
 function note(text, bad, action) { hintUp = false; const n = $('note'); n.hidden = !text; if (!text) return; n.classList.toggle('bad', !!bad); n.replaceChildren(el('span', { textContent: text }), ...(action ? [el('button', { textContent: action[0], onclick: action[1] })] : []), closeButton('this message', () => { if (bad || !hintUp) return note(); if (selecting) $('select').click(); cancel(); note(); })); }
-let toastT; function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, 3200); }
+let toastT; function toast(t) { $('toast').textContent = t; $('toast').hidden = false; placeToast(); clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, 3200); }
+// On a phone the part card, the guide and the parts tray rise from the bottom, so a message sits just above whichever is open instead of over its text
+function placeToast() { const n = $('toast'), mid = innerWidth / 2, tops = ['panel', 'side', 'parts', 'menu', 'colours'].map((id) => $(id).getBoundingClientRect()).filter((r) => r.width && r.left < mid && r.right > mid && r.bottom > innerHeight - 200).map((r) => r.top), want = tops.length ? `${Math.min(innerHeight - 150, innerHeight - Math.min(...tops) + 10)}px` : ''; if (n.style.bottom !== want) n.style.bottom = want; }
 app.toast = toast;
 let audio; function sound(kind) { try { audio ||= new AudioContext(); if (audio.state === 'suspended') audio.resume(); const n = audio.createBuffer(1, audio.sampleRate * 0.3, audio.sampleRate), d = n.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * Math.exp(-k / (audio.sampleRate * (kind === 'fuse' ? 0.012 : 0.05))); const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(); f.type = 'lowpass'; f.frequency.value = kind === 'fuse' ? 5000 : 1100; g.gain.value = 0.5; s.buffer = n; s.connect(f).connect(g).connect(audio.destination); s.start(); } catch { /* sound is optional */ } }
 
@@ -239,7 +241,7 @@ let was = performance.now(), slow = 0, frames = 0;
 let blind = false; function resize() { if (!innerWidth || !innerHeight) { blind = true; return stage.size(800, 600); } stage.size(innerWidth, innerHeight); if (blind) { blind = false; near = false; fit(true); } } // some browsers start a tab with no size
 addEventListener('resize', resize);
 function frame(now) { // steps time on by hand in tests: lab.frame(ms)
-  const dt = Math.max(0, Math.min(0.1, (now - was) / 1000 || 0.016)); was = now; runner.tick(dt, small.matches ? 7 : 9); trouble(); noises(); stage.live(runner, dt); const drew = stage.render(dt); panel.tick(now / 1000);
+  const dt = Math.max(0, Math.min(0.1, (now - was) / 1000 || 0.016)); was = now; runner.tick(dt, small.matches ? 7 : 9); trouble(); noises(); if (!$('toast').hidden) placeToast(); stage.live(runner, dt); const drew = stage.render(dt); panel.tick(now / 1000);
   if (drew && !app.still) { frames++; slow = slow * 0.95 + dt * 0.05; if (frames > 25 && slow > 0.034) { frames = 0; if (stage.fine) stage.fine = false; else if (stage.ratio > 1.25) stage.ratio = 1.25; else stage.plain(); resize(); } } // drop the glow, then the sharpness, if this device can't keep up
 }
 app.where = (d, q) => M.where(d, q, PARTS); app.V = V3; app.frame = frame; app.commit = commit; app.load = load; app.pick = pick; app.examples = EXAMPLES;
