@@ -12,7 +12,7 @@ import { toSchematic } from './schematic.js';
 import { newSeed } from './real.js';
 import { bar, closeButton } from '../output/closer.js';
 import { backstep, visit, arrive } from '../output/backstep.js';
-import { makeBackup, restoreBackup, isBackup, protect } from '../output/backup.js';
+import { makeBackup, restoreBackup, isBackup, protect, MOST_FILE } from '../output/backup.js';
 import { readings } from '../output/report.js';
 import { toNetlist as drawnNet, readDoc } from '../editor/document.js';
 import { LIBRARY as PAPER_PARTS } from '../parts/index.js';
@@ -207,7 +207,7 @@ $('files').onclick = () => {
 function backUp() { const b = makeBackup(), n = b.benches.length + b.drawings.length; download(`circuit-lab-backup-${new Date().toISOString().slice(0, 10)}.json`, new Blob([JSON.stringify(b)], { type: 'application/json' })); toast(`Backed up ${n} ${n === 1 ? 'thing' : 'things'}. Keep the file somewhere safe.`); }
 function restore(raw) { try { const r = restoreBackup(raw, { bench: (d) => M.readBench(d, PARTS), drawing: (d) => readDoc(d, PAPER_PARTS) }); toast(`${r.added ? `Restored ${r.added}. They’re under Open, here and in the blueprint.` : 'Everything in that backup is already here.'}${r.bad ? ` ${r.bad} couldn’t be read.` : ''}`); } catch { toast('This browser’s storage is full, so the backup couldn’t be restored.'); } }
 function open(raw) { if (isBackup(raw)) return restore(raw); const was = app.doc; let d; try { d = M.readBench(raw, PARTS); load(d); } catch (e) { if (d) { console.error(e); load(was); } toast(e.message.startsWith('This file') ? e.message : 'This file can’t be opened: it isn’t a Circuit Lab bench.'); } }
-$('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; let raw = null; try { raw = JSON.parse(await f.text()); } catch { /* open() explains */ } open(raw); };
+$('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; if (f.size > MOST_FILE) return toast('This file is too big to be a bench or a backup.'); let raw = null; try { raw = JSON.parse(await f.text()); } catch { /* open() explains */ } open(raw); };
 $('save').onclick = () => { protect(); toast(Keep.save(app.doc) ? `Saved ${app.doc.name} in this browser.` : 'This browser won’t store it. Use Open, then Save to a file.'); };
 async function share() { try { const url = `${location.origin}${location.pathname}#b=${await Keep.pack(app.doc)}`; if (small.matches && navigator.share) await navigator.share({ title: app.doc.name, url }); else { await navigator.clipboard.writeText(url); toast('Link copied. The whole bench is inside it.'); } } catch (e) { if (e.message === 'too big') toast('This bench is too big for a link. Use Open, then Save to a file.'); else if (e.name !== 'AbortError') toast('Couldn’t copy a link here. Use Open, then Save to a file.'); } }
 $('share').onclick = share; app.setReal = (seed) => { const n = structuredClone(app.doc), was = !!n.real; if (seed) n.real = seed; else delete n.real; commit(n); toast(seed ? (was ? 'New set of parts, each off by a different amount.' : 'Real-world parts are on. Click a part to see how far off it is.') : 'Parts and meters are perfect again.'); };
