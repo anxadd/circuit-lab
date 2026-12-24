@@ -30,6 +30,7 @@ import './group.test.js';
 import './scope.test.js';
 import './real.test.js';
 import './gauges.test.js';
+import './fuzz.test.js';
 let bad = 0, group = '', ul;
 for (const t of tests) {
   if (t.group !== group) { group = t.group; const h = document.createElement('h2'); h.textContent = group; ul = document.createElement('ul'); out.append(h, ul); }

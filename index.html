@@ -197,7 +197,7 @@
   // new ones can get mixed. This fetches every file again, past that cache.
   async function refresh() {
     $('bootFix').disabled = true; $('bootSay').textContent = 'Downloading the app again'; $('bootWhy').hidden = true;
-    try { for (var r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (var k of await caches.keys()) if (k.indexOf('circuit-lab-') === 0) await caches.delete(k); } catch (e) {}
+    try { for (var r of await navigator.serviceWorker.getRegistrations()) if (r.scope.indexOf(new URL('./', location.href).href) === 0) await r.unregister(); for (var k of await caches.keys()) if (k.indexOf('circuit-lab-') === 0) await caches.delete(k); } catch (e) {}
     try { var page = await (await fetch(location.pathname, { cache: 'reload' })).text(), files = []; page.replace(/(?:href|src)="([^":#]+\.(?:js|css))"/g, function (_, f) { files.push(f); }); await Promise.all(files.map(function (f) { return fetch(f, { cache: 'reload' }).catch(function () {}); })); } catch (e) {}
     location.reload();
   }

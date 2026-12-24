@@ -33,7 +33,7 @@ Then open http://localhost:8000. Opening `index.html` directly won't work, becau
 
     npm test
 
-Chips are checked against their truth tables, and drawings made from the bench against 200 random circuits. They also run in the browser at `/tests/`. Expected values come from formulas, hand working, published tables, and ngspice. The ngspice answers are saved in `tests/spice-reference.js`; with ngspice installed, `node tools/spice.js` recreates them.
+Chips are checked against their truth tables, and drawings made from the bench against 200 random circuits. They also run in the browser at `/tests/`. Damaged files and links are fuzzed too. GitHub runs all of it on every push, and also checks that the app was stamped. Expected values come from formulas, hand working, published tables, and ngspice. The ngspice answers are saved in `tests/spice-reference.js`; with ngspice installed, `node tools/spice.js` recreates them.
 
 ## After any change
 

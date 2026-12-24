@@ -34,15 +34,18 @@ export function legs(d, item, parts) {
   });
 }
 // World position [x, y, z] of any point
-export function where(d, p, parts) {
+export function where(d, p, parts, deep = 0) {
   if (Array.isArray(p)) return [p[0], 0.25, p[1]];
   if (isHole(p)) { const i = holeInfo(d, p); if (!i) return [0, 0, 0]; const [x, z] = toWorld(i.b, i.h.x, i.h.z); return [x, TOP, z]; }
   const [id, k] = p.split(':'), item = find(d, id), def = parts[item.type];
   if (def.post) { const [x, y, z] = def.post(Number(k), item.params), [a, c] = spin(x, z, item.rot || 0); return [item.x + a, y, item.z + c]; }
   const at = legs(d, item, parts)[k];
   if (isHole(at)) { const w = where(d, at, parts); return [w[0], w[1] + 1.1, w[2]]; }
+  if (isPin(at)) return deep > 20 ? [0, 0.4, 0] : where(d, at, parts, deep + 1); // a leg clipped onto another part's leg
   return [at[0], def.bendy ? 0.4 : 0.4, at[1]];
 }
+// Do these legs hang on each other in a ring, with nothing holding them up?
+export function ring(d, p, parts) { const seen = new Set(); while (isPin(p)) { if (seen.has(p)) return true; seen.add(p); const [id, k] = p.split(':'), q = find(d, id); p = q?.legs ? q.legs[k] : null; } return false; }
 // The strip a point belongs to: everything with the same key touches.
 export function strip(d, p) { if (Array.isArray(p)) return null; if (isPin(p)) return `pin ${p}`; const i = holeInfo(d, p); return i && `${i.b.id} ${i.h.strip}`; }
 
@@ -158,6 +161,7 @@ export function moveEnd(d, parts, id, k, to) {
   if ((w || item.legs) && same(at, other)) return { error: 'Both ends can’t go in the same place.' };
   if (isPin(at) && at.split(':')[0] === id) return { error: 'It can’t connect to itself.' };
   if (w) { if (k) w.b = at; else w.a = at; } else { list[k] = at; }
+  if (!w && isPin(at) && ring(n, at, parts)) return { error: 'Those legs would only be holding each other.' };
   return { doc: n };
 }
 export function addWire(d, parts, a, b, colour) {
@@ -251,6 +255,7 @@ export function readBench(raw, parts) {
   const bad = (why) => { throw new Error(`This file can't be opened: ${why}`); };
   if (!raw || raw.kind !== 'bench' || !Array.isArray(raw.items) || !Array.isArray(raw.wires)) bad("it isn't a Circuit Lab bench.");
   if (raw.version > VERSION) bad('it was made by a newer version. Reload the app to update it.');
+  if (raw.items.length > 1000 || raw.wires.length > 4000) bad('it has more parts than the bench can hold.');
   const num = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 5000, seen = new Set(), id = (s) => { if (typeof s !== 'string' || !/^[A-Za-z0-9_]{1,12}$/.test(s) || seen.has(s)) bad('names are missing or repeated.'); seen.add(s); return s; };
   const d = { version: VERSION, kind: 'bench', name: String(raw.name || 'My bench').slice(0, 60), items: [], wires: [], report: raw.report && typeof raw.report === 'object' ? raw.report : null };
   if (typeof raw.lab === 'string' && /^[a-z]{1,12}$/.test(raw.lab)) d.lab = raw.lab;
@@ -266,9 +271,11 @@ export function readBench(raw, parts) {
     if (q.broken) item.broken = true;
     d.items.push(item);
   }
-  for (const w of raw.wires) { const v = { id: id(w.id), a: point(w.a), b: point(w.b), colour: /^#[0-9a-fA-F]{6}$/.test(w.colour) ? w.colour : '#D23B2E' }; if (w.flat) v.flat = true; if (Array.isArray(w.bend) && w.bend.length === 2 && w.bend.every(num)) v.bend = [...w.bend]; d.wires.push(v); }
-  const real = (p) => { if (isHole(p)) { if (!holeInfo(d, p)) bad('something is plugged into a hole that isn’t there.'); } else if (isPin(p)) { const [i, k] = p.split(':'), q = find(d, i); if (!q || q.type === 'board' || !(Number(k) < (q.tips?.length || (parts[q.type].bendy ? 2 : parts[q.type].pins(q.params).length)))) bad('a wire goes to a part that isn’t there.'); } };
+  for (const w of raw.wires) { if (!w || typeof w !== 'object') bad('a wire is damaged.'); const v = { id: id(w.id), a: point(w.a), b: point(w.b), colour: /^#[0-9a-fA-F]{6}$/.test(w.colour) ? w.colour : '#D23B2E' }; if (w.flat) v.flat = true; if (Array.isArray(w.bend) && w.bend.length === 2 && w.bend.every(num)) v.bend = [...w.bend]; d.wires.push(v); }
+  // Every connection has to be a spot on the table, a hole, or a pin that exists
+  const real = (p) => { if (Array.isArray(p)) return; if (isHole(p)) { if (!holeInfo(d, p)) bad('something is plugged into a hole that isn’t there.'); } else { const [i, k, more] = p.split(':'), q = find(d, i); if (more != null || !q || q.type === 'board' || !/^(0|[1-9]\d?)$/.test(k) || !(Number(k) < (q.tips?.length || (parts[q.type].bendy ? 2 : parts[q.type].pins(q.params).length)))) bad('a wire goes to a part that isn’t there.'); } };
   for (const q of d.items) { q.legs?.forEach(real); q.tips?.forEach(real); }
   for (const w of d.wires) { real(w.a); real(w.b); }
+  for (const q of d.items) q.legs?.forEach((p, k) => { if (p === `${q.id}:${k}` || ring(d, p, parts)) bad('some legs are only holding each other.'); });
   return d;
 }
