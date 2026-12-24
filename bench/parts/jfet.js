@@ -3,7 +3,7 @@ import { format } from '../../parts/units.js';
 
 // Typical pinch-off voltage and Idss. Real ones of one type vary by 2 or 3 times.
 // Legs with the flat face towards you, left to right.
-const TYPES = { '2N5457': ['njfet', 'DSG', 1.8, 0.003], '2N3819': ['njfet', 'DGS', 3, 0.01], '2N5460': ['pjfet', 'DSG', 2.5, 0.003] }, WORD = { G: 'gate', D: 'drain', S: 'source' }, order = (p) => TYPES[p.model][1];
+const TYPES = { '2N5457': ['njfet', 'DSG', 1.8, 0.003], '2N3819': ['njfet', 'DGS', 3, 0.01], '2N5460': ['pjfet', 'SDG', 2.5, 0.003] }, WORD = { G: 'gate', D: 'drain', S: 'source' }, order = (p) => TYPES[p.model][1];
 export default {
   type: 'jfet', name: 'JFET', prefix: 'J', group: 'Semiconductors', about: 'On until its gate is pulled back', plugs: true,
   params: [{ key: 'model', label: 'Type', choices: Object.keys(TYPES).map((k) => [k, `${k}, ${TYPES[k][0] === 'njfet' ? 'N' : 'P'} channel`]), default: '2N5457' }], label: (p) => p.model, pins: (p) => legs3([...order(p)].map((c) => WORD[c]))(),

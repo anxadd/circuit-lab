@@ -1,6 +1,9 @@
 // Everything saved in this browser, in one file: benches, drawings and what is
 // open now. Restoring adds to what is here and never replaces anything.
 const BENCH = 'circuit-lab.bench.saved', DRAW = 'circuit-lab.saved';
+// A browser keeps about 5 million characters for a site, and one can take 3 bytes,
+// so a full backup stays under this. Anything bigger is refused before it's read.
+export const MOST_FILE = 20e6;
 const get = (k, store) => { try { return JSON.parse(store.getItem(k)) || {}; } catch { return {}; } };
 export const isBackup = (o) => o?.kind === 'circuit-lab-backup';
 export function makeBackup(store = localStorage, now = Date.now()) {
