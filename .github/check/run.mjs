@@ -214,10 +214,12 @@ await step('offline', async () => {
   await wait(1500);
   await page.context().setOffline(true);
   page.on('requestfailed', (r) => console.log(`OFFLINE MISS ${r.url()} ${r.failure()?.errorText}`));
+  const pending = new Set(); page.on('request', (r) => pending.add(r)); page.on('requestfinished', (r) => pending.delete(r)); page.on('requestfailed', (r) => pending.delete(r));
   await page.reload(); await ready(page);
   check(true, 'offline: the bench opens with no internet');
   await page.goto(`${srv.url}blueprint.html`, { waitUntil: 'domcontentloaded', timeout: 60000 }); await wait(3000);
   check(await page.evaluate(() => !!document.querySelector('#palette button')), 'offline: the blueprint opens with no internet');
+  for (const r of pending) console.log(`OFFLINE PENDING ${r.url()} ${r.resourceType()}`);
   await page.context().setOffline(false);
   // A new version arrives: change sw.js on the server and ask for an update
   await page.goto(srv.url); await ready(page);
