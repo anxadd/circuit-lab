@@ -15,6 +15,7 @@ import { attachInput } from './editor/input.js';
 import { EXAMPLES } from './editor/examples.js';
 import * as store from './editor/storage.js';
 import { protect } from './output/backup.js';
+import { bar, closeButton } from './output/closer.js';
 import { backstep, visit, goUp, arrive } from './output/backstep.js';
 import { Panel } from './output/panel.js';
 import { readTrace, traceList } from './output/traces.js';
@@ -346,7 +347,7 @@ const app = {
     const buttons = (turnable) => {
       const row = el('div', { className: 'actions' });
       if (turnable) row.append(el('button', { textContent: 'Rotate', title: 'R', onclick: () => this.rotate() }), el('button', { textContent: 'Copy', title: 'Ctrl+D', onclick: () => this.duplicate() }));
-      row.append(el('button', { textContent: 'Delete', title: 'Delete', onclick: () => this.remove() }), el('button', { textContent: 'Done', onclick: () => this.select(null) }));
+      row.append(el('button', { textContent: 'Delete', title: 'Delete', onclick: () => this.remove() }));
       return row;
     };
     const facts = (pairs) => { const dl = el('dl'); for (const [k, v] of pairs) dl.append(el('dt', { textContent: k }), el('dd', { textContent: v })); return dl; };
@@ -356,11 +357,11 @@ const app = {
     }
     if (s.wire != null) {
       const n = this.nodeAt(...this.doc.wires[s.wire][0]), v = this.result?.kind === 'dc' ? this.result.nodes[n] : null;
-      box.replaceChildren(el('h2', { textContent: 'Wire' }), buttons(false), facts([...(this.logic ? (this.sim ? [['Value', show(this.sim.nets.find((x) => x.name === n)?.value)]] : []) : [['Node', n === '0' ? 'ground' : n]]), ...(v != null ? [['Voltage', format(v, 'V')]] : [])]));
+      box.replaceChildren(bar('Wire', 'this card', () => this.select(null)), buttons(false), facts([...(this.logic ? (this.sim ? [['Value', show(this.sim.nets.find((x) => x.name === n)?.value)]] : []) : [['Node', n === '0' ? 'ground' : n]]), ...(v != null ? [['Voltage', format(v, 'V')]] : [])]));
       return;
     }
     const p = this.doc.parts.find((q) => q.id === s.part), def = LIBRARY[p.type], r = this.result?.kind === 'dc' && this.result.parts[p.id];
-    const kids = [el('h2', { textContent: `${def.name}` }), buttons(true)];
+    const kids = [bar(def.name, 'this card', () => this.select(null)), buttons(true)];
     if (!def.isGround) kids.push(this.field({ key: 'id', label: 'Name', text: true }, p.id, (v) => {
       if (!/^[A-Za-z0-9_]{1,10}$/.test(v)) return 'Use 1 to 10 letters, numbers or _.';
       if (this.doc.parts.some((q) => q.id === v && q !== p)) return `${v} is already used.`;
@@ -533,7 +534,7 @@ const app = {
   freeName(base) { let k = 2; while (store.hasSaved(`${base} ${k}`)) k++; return `${base} ${k}`; },
   dialog(title, ...body) {
     const d = $('dialog');
-    d.replaceChildren(el('header', {}, el('h2', { textContent: title }), el('button', { textContent: 'Close', onclick: () => this.dialogClose() })), el('div', { className: 'body' }, ...body));
+    d.replaceChildren(el('header', {}, el('h2', { textContent: title }), closeButton('this window', () => this.dialogClose())), el('div', { className: 'body' }, ...body));
     d.classList.toggle('big', title === 'Lab report'); if (!d.open) d.showModal();
   },
   dialogClose() { if ($('dialog').open) $('dialog').close(); },
@@ -575,9 +576,9 @@ const app = {
     const m = $('menu'); m.hidden = !open; $('more').setAttribute('aria-expanded', open);
     if (!open) return;
     const item = (t, f) => el('button', { textContent: t, role: 'menuitem', onclick: () => { this.menu(false); f(); } });
-    m.replaceChildren(item('New circuit', () => this.leaving(() => { this.savedAs = null; this.load(emptyDoc()); })), item('New logic circuit', () => this.leaving(() => { this.savedAs = null; this.load(emptyDoc('logic')); })), item('Save as file', () => download(`${safeName(this.doc.name)}.json`, new Blob([JSON.stringify(this.doc)], { type: 'application/json' }))),
+    m.replaceChildren(bar('Menu', 'the menu', () => this.menu(false)), item('New circuit', () => this.leaving(() => { this.savedAs = null; this.load(emptyDoc()); })), item('New logic circuit', () => this.leaving(() => { this.savedAs = null; this.load(emptyDoc('logic')); })), item('Save as file', () => download(`${safeName(this.doc.name)}.json`, new Blob([JSON.stringify(this.doc)], { type: 'application/json' }))),
       ...(this.logic ? [] : [item('Lab report (.docx)', () => openReport(this))]), item('Save circuit image', () => this.saveCircuitImage()), item(this.blueprint ? 'Switch to the paper look' : 'Switch to the dark look', () => this.look(!this.blueprint)), item('What the app can and can’t do', () => this.about()), item('Run the accuracy tests', () => visit('tests/')));
-    m.firstChild.focus();
+    m.querySelector('[role=menuitem]').focus();
   },
   about() {
     const p = (t) => el('p', { textContent: t }), h = (t) => el('h3', { textContent: t });

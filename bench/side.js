@@ -1,5 +1,6 @@
 // The card on the left that replaces the parts list during a guided lab, and
 // that lists what Find my mistake turned up.
+import { closeButton } from '../output/closer.js';
 import { el } from './panel.js';
 import { LABS, labOf, startLab, progress, hintHoles, showStep } from './labs.js';
 import { findMistakes } from './mistakes.js';
@@ -21,7 +22,7 @@ export class Side {
     this.app.stage.tags(now.step < lab.steps.length ? lab.steps[now.step][0].split(' ') : []); if (key === this.key) return; this.key = key;
     if (now.step > (this.top || 0) && !this.fresh) this.app.stage.rings([]); if (now.step !== this.last) { this.last = now.step; setTimeout(() => this.app.refit?.(), 0); } this.top = Math.max(this.top || 0, now.step); this.fresh = false; this.draw(lab, now);
   }
-  head(title, sub, close) { return el('header', {}, el('div', {}, el('h2', { textContent: title }), sub ? el('p', { className: 'sub', textContent: sub }) : null), close); }
+  head(title, sub, close) { return el('header', { className: 'bar' }, el('div', {}, el('h2', { textContent: title }), sub ? el('p', { className: 'sub', textContent: sub }) : null), close); }
   draw(lab, now) {
     const { app } = this, done = now.step === lab.steps.length, out = [this.head(lab.name, done ? 'Built. Everything is where it should be.' : `Step ${now.step + 1} of ${lab.steps.length}`, el('button', { textContent: 'Leave', title: 'Stop following the lab. Your bench stays.', onclick: () => this.leave() }))];
     const list = el('ol'); lab.steps.forEach(([ids, title, text], k) => { const li = el('li', { value: k + 1, className: k < now.step ? 'done' : k === now.step ? 'now' : '' }, el('b', { textContent: title })); if (k === now.step) { li.append(el('p', { textContent: text })); if (now.tried && now.problems.length) li.append(el('ul', { className: 'wrong' }, ...now.problems.slice(0, 3).map((t) => el('li', { textContent: t })))); li.append(el('div', { className: 'acts' }, k ? el('button', { textContent: 'Hint', title: 'Light up the rows this step uses', onclick: () => { const h = hintHoles(app.doc, lab, app.parts, app.library, this.now); if (h.length) app.stage.rings(h.map((p) => M.where(app.doc, p, app.parts))); else app.toast('This step only needs empty rows.'); } }) : el('button', { textContent: 'Hint', onclick: () => app.stage.rings(hintHoles(app.doc, lab, app.parts, app.library, this.now).map((p) => M.where(app.doc, p, app.parts))) }), el('button', { textContent: 'Show me', title: 'Do this step for me', onclick: () => app.commit(showStep(app.doc, lab, app.parts, app.library)) }))); void ids; } list.append(li); }); if (!this.rows) out.push(list);
@@ -44,7 +45,7 @@ export class Side {
   toggleCheck() { this.checking = !this.checking; if (this.checking) { this.node.hidden = false; document.body.classList.add('side'); this.key = ''; this.check(); } else { this.key = ''; this.open(!!this.lab); this.was = this.app.doc.lab || ''; this.update(); } return this.checking; }
   check() {
     const { app } = this, list = findMistakes(app.doc, app.parts, app.library, app.runner), key = JSON.stringify(list); if (key === this.key) return; this.key = key; const bad = list.filter((m) => m.bad).length;
-    this.node.replaceChildren(this.head(bad ? `${bad} ${bad > 1 ? 'problems' : 'problem'} found` : list.length ? 'Worth a look' : 'Nothing looks wrong', bad ? 'Tap one to see where it is.' : null, el('button', { textContent: 'Close', onclick: () => app.closeCheck() })),
+    this.node.replaceChildren(this.head(bad ? `${bad} ${bad > 1 ? 'problems' : 'problem'} found` : list.length ? 'Worth a look' : 'Nothing looks wrong', bad ? 'Tap one to see where it is.' : null, closeButton('Find my mistake', () => app.closeCheck())),
       list.length ? el('div', { className: 'finds' }, ...list.map((m) => el('button', { className: m.bad ? 'bad' : '', onclick: () => { const id = m.ids[0]; if (!id) return; app.pick(id); app.stage.focus(id); } }, el('span', { textContent: m.text })))) : el('p', { textContent: 'No loose legs, shorts, backwards parts or misused meters. If it still doesn’t do what you want, the design may be the issue, not the wiring.' }));
   }
 }

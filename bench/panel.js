@@ -3,6 +3,7 @@ import { format, parseValue } from '../parts/units.js';
 import { drawScope, CH } from './parts/oscilloscope.js';
 import * as M from './model.js';
 import { canLie } from './group.js';
+import { bar } from '../output/closer.js';
 import { actual, tolerance, METER } from './real.js';
 
 export const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter((k) => k != null)); return n; };
@@ -15,7 +16,7 @@ export class Panel {
     this.node.hidden = !q && !w; if (this.node.hidden) { this.key = ''; this.live = []; return; }
     if (key === this.key || (this.busy && this.for === id)) return; this.key = key; this.for = id; this.live = []; this.node.replaceChildren(); this.node.classList.toggle('wide', !!this.big && q?.type === 'scope');
     if (w) return this.wire(w);
-    const def = parts[q.type], specs = def.params || []; this.node.append(el('h2', { textContent: `${def.name} ${q.id}` }), el('p', { className: 'sub', textContent: q.broken ? (def.death === 'fuse' ? 'Its fuse has blown.' : 'Burnt out.') : def.about }));
+    const def = parts[q.type], specs = def.params || []; this.node.append(bar(`${def.name} ${q.id}`, 'this card', () => this.app.pick(null)), el('p', { className: 'sub', textContent: q.broken ? (def.death === 'fuse' ? 'Its fuse has blown.' : 'Burnt out.') : def.about }));
     if (q.type === 'scope') this.scope(q);
     const box = el('div', { className: 'settings' }), node = this.node; this.node.append(box); for (const s of specs) { const cell = el('div'); this.node = cell; this.field(q, s); box.append(cell); } this.node = node;
     if (doc.real && !q.broken) { const t = tolerance(q), a = actual(q, doc.real); if (t) { const s = specs.find((x) => x.key === t[0]), off = (a / q.params[t[0]] - 1) * 100; this.node.append(el('p', { className: 'sub real', textContent: `This one is really ${format(a, s.unit, 4)}, ${Math.abs(off).toFixed(2)}% ${off < 0 ? 'under' : 'over'}. Parts like it can be off by ${t[1] * 100}%.` })); } else if (METER[q.type]) this.node.append(el('p', { className: 'sub real', textContent: `It can read up to ${METER[q.type] * 100}% off, like a real one.` })); }
@@ -26,7 +27,7 @@ export class Panel {
   }
   many(ids) {
     const { doc, parts } = this.app, key = `many${ids}`; this.node.hidden = false; if (key === this.key) return; this.key = key; this.for = null; this.live = []; this.node.classList.remove('wide'); const wires = ids.filter((id) => !M.find(doc, id)).length, names = ids.map((id) => M.find(doc, id)).filter(Boolean).map((q) => `${q.id}, ${parts[q.type].name.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}`);
-    this.node.replaceChildren(el('h2', { textContent: `${ids.length} selected` }), el('p', { className: 'sub', textContent: `Drag any of them to move them all.${matchMedia('(pointer: coarse)').matches ? '' : ' Arrow keys work too.'}` }), el('ul', { className: 'list' }, ...names.map((t) => el('li', { textContent: t })), wires ? el('li', { textContent: `${wires} ${wires > 1 ? 'wires' : 'wire'}` }) : null), el('div', { className: 'acts' }, el('button', { textContent: 'Copy', onclick: () => this.app.copyAll(ids) }), el('button', { textContent: 'Delete', onclick: () => this.app.removeAll(ids) })));
+    this.node.replaceChildren(bar(`${ids.length} selected`, 'this card', () => this.app.pick(null)), el('p', { className: 'sub', textContent: `Drag any of them to move them all.${matchMedia('(pointer: coarse)').matches ? '' : ' Arrow keys work too.'}` }), el('ul', { className: 'list' }, ...names.map((t) => el('li', { textContent: t })), wires ? el('li', { textContent: `${wires} ${wires > 1 ? 'wires' : 'wire'}` }) : null), el('div', { className: 'acts' }, el('button', { textContent: 'Copy', onclick: () => this.app.copyAll(ids) }), el('button', { textContent: 'Delete', onclick: () => this.app.removeAll(ids) })));
   }
   field(q, s) {
     const id = `f-${s.key}`, set = (v, soft) => this.app.setParam(q.id, { [s.key]: v }, soft); this.node.append(el('label', { textContent: s.label, htmlFor: id })); const line = el('div', { className: 'field' }); this.node.append(line);
@@ -54,7 +55,7 @@ export class Panel {
     this.node.append(el('div', { className: 'scopebox' }, el('div', {}, c, el('div', { className: 'acts tools' }, hold, once, cur, el('button', { textContent: this.big ? 'Smaller' : 'Bigger', onclick: () => { this.big = !this.big; this.key = ''; this.show(q.id); } }), el('button', { textContent: 'Save CSV', onclick: () => this.app.scopeCSV(q.id) }))), out)); this.live.push(() => { sync(); draw(); }); sync(); draw();
   }
   wire(w) {
-    this.node.append(el('h2', { textContent: `Wire ${w.id}` }), el('label', { textContent: 'Colour' }), el('div', { className: 'field' }, ...COLOURS.map(([c, n]) => el('button', { ariaLabel: n, title: n, style: `width:28px;min-height:28px;padding:0;border-radius:50%;background:${c};border:2px solid ${c === w.colour ? '#FF5A1F' : 'rgba(236,233,224,.35)'}`, onclick: () => this.app.paint(w.id, c) }))));
+    this.node.append(bar(`Wire ${w.id}`, 'this card', () => this.app.pick(null)), el('label', { textContent: 'Colour' }), el('div', { className: 'field' }, ...COLOURS.map(([c, n]) => el('button', { ariaLabel: n, title: n, style: `width:28px;min-height:28px;padding:0;border-radius:50%;background:${c};border:2px solid ${c === w.colour ? '#FF5A1F' : 'rgba(236,233,224,.35)'}`, onclick: () => this.app.paint(w.id, c) }))));
     const dl = el('dl'); this.node.append(dl); this.live.push(() => { const r = this.app.runner, v = r.volts(w.a), i = r.wires()[w.id] || 0; dl.replaceChildren(el('dt', { textContent: 'Voltage' }), el('dd', { textContent: v == null ? 'none' : format(v, 'V', 3) }), el('dt', { textContent: 'Current' }), el('dd', { textContent: format(Math.abs(i) < 1e-9 ? 0 : Math.abs(i), 'A', 3) })); });
     const flat = canLie(this.app.doc, w); if (flat) this.node.append(el('label', { textContent: 'Shape' }), el('div', { className: 'chips pair' }, ...[['Loose', false], ['Flat', true]].map(([t, f]) => { const b = el('button', { textContent: t, onclick: () => this.app.shape(w.id, f) }); b.setAttribute('aria-pressed', !!w.flat === f); return b; })));
     this.node.append(el('p', { className: 'sub', textContent: 'Drag the white dot to move it out of the way.' }));
