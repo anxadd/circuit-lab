@@ -7,7 +7,7 @@ const T = 'Pinouts', legs = (type, set = {}) => { const d = PARTS[type]; return 
 const same = (rows) => { for (const [type, set, want] of rows) { const got = legs(type, set); ok(got === want, `${type} ${JSON.stringify(set)}: ${got}, not ${want}`); } };
 test(T, 'Transistors, thyristors, regulators and sensors have their legs in the datasheet’s order', () => same([
   ['jfet', { model: '2N5457' }, 'drain source gate'], ['jfet', { model: '2N5460' }, 'source drain gate'], ['jfet', { model: '2N3819' }, 'drain gate source'],
-  ['ujt', {}, 'emitter base 1 base 2'], ['triac', {}, 'MT1 MT2 gate'], ['scr', { model: 'C106D' }, 'cathode anode gate'],
+  ['ujt', {}, 'base 1 emitter base 2'], ['triac', {}, 'MT1 MT2 gate'], ['scr', { model: 'C106D' }, 'cathode anode gate'],
   ['transistor', { model: 'BD139' }, 'emitter collector base'], ['transistor', { model: 'BD140' }, 'emitter collector base'], ['mosfet', { model: '2N7000' }, 'source gate drain'],
   ['hall', {}, '+ supply ground output'], ['pressure', {}, 'output ground + supply'], ['bridge', {}, '+ − ~ 1 ~ 2'],
 ]));
@@ -21,3 +21,6 @@ test(T, 'The chips easiest to get wrong have every pin where the datasheet puts 
   ['dac0808', {}, 'NC GND VEE IOUT D7 D6 D5 D4 D3 D2 D1 D0 VCC VREF+ VREF− COMP'],
 ]));
 test(T, 'The biggest backup a browser can hold is still allowed in', () => ok(MOST_FILE > 5.3e6 * 3 && MOST_FILE < 50e6 && JSON.stringify(makeBackup({ getItem: () => null })).length < MOST_FILE));
+test(T, 'The UJT’s leg names reach the right terminals', () => {
+  const d = PARTS.ujt, at = Object.fromEntries(d.pins({}).map((p, k) => [p.name, k])), [e] = d.circuit({ id: 'Q', params: {} }, (k) => k, {}); ok(e.nodes.join() === [at.emitter, at['base 2'], at['base 1']].join(), e.nodes.join());
+});

@@ -91,7 +91,7 @@ A bench part goes in `bench/parts/`. It has `pins` (or `bendy` legs), `circuit()
 - Phasor and Sweep refuse circuits with chips that switch. DC refuses ones that never settle, such as a 555 timer; Time shows those.
 - Machines (`parts/ac-machine.js`, `parts/dc-machine.js`) use the standard two-axis equations. The iron of the AC ones doesn't saturate and has no loss, and heating isn't modelled. A brake load fades out below about one turn a minute instead of holding the shaft still.
 - SCR, TRIAC, DIAC and UJT are on or off with a fixed drop. Turn-on delay and false triggering by a fast-rising voltage are left out.
-- JFET values, UJT values and leg orders are typical ones. Check the datasheet of the part you're holding, because makers differ.
+- JFET values, UJT values and leg orders are typical ones. Check the drawing in the datasheet of the part you're holding, not just its pin numbers, because makers differ and some count from the other end.
 - ADC0804: its clock is taken as running, and reading takes one conversion time. RAM starts at zero, where a real one starts random.
 - Not on the bench: microcontrollers, radio and fibre-optic parts, and high-voltage switchgear.
 - Real-world parts covers value tolerance and meter error only. Diodes, transistors, chips, contact resistance and temperature drift stay ideal, and the tolerances are typical ones, not measured.

@@ -1,4 +1,5 @@
-// 74HC7266: four XNOR gates, with the pinout of the 74LS266.
+// 74HC7266: four XNOR gates, with the pinout of the 74LS266. Unlike the 266, it
+// drives its outputs both ways, so it needs no pull-up.
 import { drawn } from './drawn.js';
 import { logicChip } from './switching.js';
 
