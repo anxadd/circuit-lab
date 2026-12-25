@@ -62,7 +62,14 @@ export class LiveSim {
     checkJump(this.c, held, held, 'Right now');
     s.alpha = 1 / (this.hMax * 1e-14);
     for (let k = 0; k < this.n; k++) s.beta[k] = -s.alpha * x[k];
-    solvePoint(s);
+    // Mid-run, a switching moment (a thyristor firing, a corner in a source) can make this one
+    // held-state solve too hard to start. Then carry on from the last solved point: the next
+    // steps are small and solve the true circuit, and they still report it if it can't be done.
+    const back = s.x, kept = this.ran && this.c.parts.map((p) => p.memory && { ...p.memory });
+    try { solvePoint(s); } catch (e) {
+      if (e.code !== 'no-convergence' || !kept) throw e;
+      s.x = back; this.c.parts.forEach((p, i) => { if (kept[i]) p.memory = kept[i]; }); s.luAlpha = NaN;
+    }
     this.f = this.read('stateRate'); this.h = this.hMax / 1000; this.fine ||= 2e-9; this.corner = this.nextCorner(); this.still = false;
   }
   step(limit) {
@@ -91,7 +98,7 @@ export class LiveSim {
     }
     // A shaft angle goes round and round. Keep it small, so it stays exact.
     for (const p of this.c.parts) if (p.def.angle != null) x1[p.state + p.def.angle] %= 2 * Math.PI;
-    this.time = s.t; this.x = x1; this.f = f1;
+    this.time = s.t; this.x = x1; this.f = f1; this.ran = true;
     if (bits) { this.look(bits); this.plan(); }
     let live = false;
     for (let k = 0; k < n; k++) { this.peak[k] = Math.max(this.peak[k] * 0.9999, Math.abs(x1[k])); if (Math.abs(f1[k]) * 0.05 > 1e-5 * this.peak[k] + 1e-10) live = true; }
