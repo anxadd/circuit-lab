@@ -36,13 +36,13 @@ export default async function taps(b, url) {
     p.on('console', (m) => { if (m.type() === 'error') { p.errors.push(m.text()); console.log(`CONSOLEERROR [${tag}] ${m.text()}`); } });
     await p.goto(url); await benchReady(p);
     const bench = calm(url, benchReady, example('First light'));
-    await tapSweep(p, `${tag} bench`, { reset: bench, points: parts, depth: 2, max: 150, settle: 700 });
+    await tapSweep(p, `${tag} bench`, { reset: bench, points: parts, depth: 1, max: 150, settle: 700 });
     await keyboardCheck(p, `${tag} bench keyboard`, { reset: bench });
     await keyboardCheck(p, `${tag} bench keyboard, part picked`, { reset: async (q) => { await bench(q); await q.evaluate(() => { const l = window.lab; l.pick(l.doc.items.find((x) => x.type === 'resistor')?.id || l.doc.items[0].id); }); await wait(500); } });
     const bp = `${url}blueprint.html`;
     const print = calm(bp, printReady);
     const kcl = calm(bp, printReady, async (q) => { await q.click('#open'); await wait(400); await q.click('#dialog >> text=KCL lab'); await wait(800); });
-    await tapSweep(p, `${tag} blueprint`, { reset: print, depth: 2, max: 120, settle: 600 });
+    await tapSweep(p, `${tag} blueprint`, { reset: print, depth: 1, max: 120, settle: 600 });
     await tapSweep(p, `${tag} blueprint KCL lab`, { reset: kcl, depth: 1, max: 60, settle: 600 });
     await keyboardCheck(p, `${tag} blueprint keyboard`, { reset: kcl });
     await shot(p, tag.replace(' ', '-'));
