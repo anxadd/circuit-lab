@@ -281,3 +281,8 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => { r.update().catch(() => {}); document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
 }
 $('update').onclick = () => location.reload();
+
+// On a short screen the keyboard leaves little room, so the dock gets out of the way while a box is being typed in.
+{ const typing = (e) => e.target.matches?.('input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]), textarea'), short = () => (visualViewport?.height ?? innerHeight) < 420;
+  const set = () => document.body.classList.toggle('typing', short() && typing({ target: document.activeElement }));
+  addEventListener('focusin', set); addEventListener('focusout', () => setTimeout(set)); visualViewport?.addEventListener('resize', set); addEventListener('resize', set); }
