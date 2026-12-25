@@ -27,6 +27,12 @@ const parts = (q) => q.evaluate(() => {
   return out;
 }).catch(() => []);
 
+// On purpose: opening a logic example swaps the parts list for gates, and the paper look redraws the list
+const allow = (c, type, what) => {
+  if (type === 'scroll' && /#palette/.test(what) && /Half adder|paper look|ink look|Logic|Circuit/i.test(c.label)) return 'the parts list changes with the sheet or look';
+  return null;
+};
+
 export default async function taps(b, url) {
   for (const [vp, tag] of [[{ ...PHONE, deviceScaleFactor: 1 }, 'taps phone'], [{ ...PHONE_LANDSCAPE, deviceScaleFactor: 1 }, 'taps sideways']]) {
     const { width, height, ...rest } = vp;
@@ -42,8 +48,8 @@ export default async function taps(b, url) {
     const bp = `${url}blueprint.html`;
     const print = calm(bp, printReady);
     const kcl = calm(bp, printReady, async (q) => { await q.click('#open'); await wait(400); await q.click('#dialog >> text=KCL lab'); await wait(800); });
-    await tapSweep(p, `${tag} blueprint`, { reset: print, depth: 1, max: 120, settle: 600 });
-    await tapSweep(p, `${tag} blueprint KCL lab`, { reset: kcl, depth: 1, max: 60, settle: 600 });
+    await tapSweep(p, `${tag} blueprint`, { reset: print, depth: 1, max: 120, settle: 600, allow });
+    await tapSweep(p, `${tag} blueprint KCL lab`, { reset: kcl, depth: 1, max: 60, settle: 600, allow });
     await keyboardCheck(p, `${tag} blueprint keyboard`, { reset: kcl });
     await shot(p, tag.replace(' ', '-'));
     check(p.errors.length === 0, `${tag}: no errors ${p.errors.slice(0, 2).join(' | ')}`);
