@@ -243,6 +243,9 @@ await step('tests page', async () => {
   await page.context().close();
 });
 
+// ---------------- Tap sweep: every control tapped once on a phone, nothing else may happen ----------------
+await step('tap sweep', async () => { await (await import('./taps.mjs')).default(b, srv.url); });
+
 await b.close();
 srv.stop();
 done();

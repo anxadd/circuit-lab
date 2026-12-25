@@ -82,3 +82,14 @@ test(G, 'Wire currents add up at every strip and terminal', () => {
 });
 test(G, 'A chip dropped anywhere near the middle finds the gap, pin 1 and all', () => { const d = M.newBench(); for (const z of [-4, -2, 0, 1.4, 3]) { const r = id(M.addItem(d, PARTS, 'hc08', 0.3, z)), l = M.legs(r.doc, M.find(r.doc, r.id), PARTS); ok(l.every(M.isHole) && l[0].endsWith('e') && l[13].endsWith('f'), `${z}: ${l}`); } });
 test(G, 'Instruments and boards can’t be put on top of each other', () => { const d = ex('First light'); ok(/in the way/.test(M.moveItem(d, PARTS, 'PS1', 0, 0).error) && /in the way/.test(M.moveItem(d, PARTS, 'BB1', -30, -5).error) && /in the way/.test(M.addItem(d, PARTS, 'scope', 33, 0).error), 'overlap allowed'); ok(M.moveItem(d, PARTS, 'PS1', -40, -10).doc, 'free move refused'); for (const e of EXAMPLES) { const x = e.build(); for (const q of x.items) if (PARTS[q.type].foot || q.type === 'board') ok(M.moveItem(x, PARTS, q.id, q.x, q.z).doc, `${e.name}: ${q.id} overlaps`); } });
+
+// Found on 25 Dec: how the frames happened to fall decided whether the SCR dimmer ran. When the SCR fired
+// right on a frame's edge, the solve that starts the next frame gave up, and the bench showed an error.
+test(G, 'The SCR lamp dimmer keeps running however the frames fall, and the lamp still gets current', () => {
+  for (const dt of [0.00374, 0.01333, 0.02018, 0.02977, 0.03388, 0.016]) {
+    const r = new Runner(PARTS, LIB); r.update(ex('SCR lamp dimmer'));
+    for (let t = 0; t < 0.6 && !r.error; t += dt) r.tick(dt, 1e9);
+    ok(!r.error, `frames of ${dt} s: ${r.error?.message}`);
+    ok(Object.values(r.wires()).some((i) => Math.abs(i) > 1e-3), `frames of ${dt} s: no current anywhere`);
+  }
+});
