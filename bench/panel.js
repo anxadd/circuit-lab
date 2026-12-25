@@ -14,7 +14,7 @@ export class Panel {
   show(id) {
     const { doc, parts } = this.app, q = M.find(doc, id), w = doc.wires.find((x) => x.id === id), key = JSON.stringify([q && { ...q, x: 0, z: 0, tips: 0, legs: 0 }, w, doc.real]);
     this.node.hidden = !q && !w; if (this.node.hidden) { this.key = ''; this.live = []; return; }
-    if (key === this.key || (this.busy && this.for === id)) return; const keep = this.for === id ? this.node.scrollTop : 0; this.key = key; this.for = id; this.live = []; this.node.replaceChildren(); if (keep) queueMicrotask(() => { this.node.scrollTop = keep; }); // the same part again (turned, a value changed): the card stays where it was scrolled to this.node.classList.toggle('wide', !!this.big && q?.type === 'scope');
+    if (key === this.key || (this.busy && this.for === id)) return; const keep = this.for === id ? this.node.scrollTop : 0; this.key = key; this.for = id; this.live = []; this.node.replaceChildren(); if (keep) { const back = () => { if (this.for === id && this.node.scrollTop < keep) this.node.scrollTop = keep; }; queueMicrotask(back); requestAnimationFrame(back); } // the same part again (turned, a value changed): the card stays where it was scrolled to this.node.classList.toggle('wide', !!this.big && q?.type === 'scope');
     if (w) return this.wire(w);
     const def = parts[q.type], specs = def.params || []; this.node.append(bar(`${def.name} ${q.id}`, 'this card', () => this.app.pick(null)), el('p', { className: 'sub', textContent: q.broken ? (def.death === 'fuse' ? 'Its fuse has blown.' : 'Burnt out.') : def.about }));
     if (q.type === 'scope') this.scope(q);

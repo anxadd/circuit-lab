@@ -232,4 +232,4 @@ button.x { flex: none; width: 32px; min-height: 32px; padding: 0; } button.x svg
 @media (max-width: 760px), (max-height: 480px) { body.side #dock { left: 8px; } }
 #tray small { font-size: 11px; line-height: 1.15; color: var(--on-soft); opacity: .8; margin-top: 2px; font-weight: 400; }
 /* The card's title bar is sticky: a field that scrolls into view for typing stops below it, not under it */
-#panel, #side, #menu { scroll-padding-top: 60px; }
+#panel, #side, #menu { scroll-padding-top: 60px; scroll-padding-bottom: 84px; } /* and above the dock */
